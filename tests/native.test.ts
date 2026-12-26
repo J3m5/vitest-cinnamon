@@ -33,3 +33,23 @@ test.skipIf(env["CINNAMON_NATIVE"] !== "1")(
   },
   65_000
 )
+
+test.skipIf(env["CINNAMON_NATIVE"] !== "1")(
+  "interrupts an uncompleted guest command on cancellation",
+  async () => {
+    const controller = new AbortController()
+    await expect(
+      withCinnamon(async (session) => {
+        const pending = session.execute(
+          "const CinnamonSuite={execute:()=>new Promise(()=>{})}",
+          "pending"
+        )
+        setTimeout(() => {
+          controller.abort()
+        }, 100)
+        await pending
+      }, controller.signal)
+    ).rejects.toThrow("Agent exited")
+  },
+  65_000
+)

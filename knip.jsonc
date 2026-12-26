@@ -1,1 +1,10 @@
-{ "entry": ["tests/*.test.ts", "native/agent.ts"], "ignoreBinaries": ["bwrap"] }
+{
+  "entry": [
+    "tests/*.test.ts",
+    "native/agent.ts",
+    "native/pool.config.ts",
+    "native/pool/*.ts",
+    "native/acceptance/*.cinnamon.ts",
+  ],
+  "ignoreBinaries": ["bwrap"],
+}

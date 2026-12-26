@@ -27,48 +27,70 @@ The current experiment is excluded from the published package.
   against live objects such as `global.display`. It returns test events,
   failures and source locations to Vitest. Native objects stay in Cinnamon.
 
-## What runs today
+## Run the prototype
 
-Run `mise run test:native` from the repository root on Mint. This compiles the
-agent with no Node ambient types and runs the native tests via Vite+.
-The regular suite checks protocol validation without opening a desktop.
+Use the repository root on Linux Mint. Install the dependencies described in
+the [README](../README.md) and make sure CJS, GTK 3 and `/usr/bin/unzip` are
+available. Only run trusted bundles and verified ZIPs. Vite transforms code on
+the host and the test runtime has access to the private shell's objects.
 
-1. The [Vitest fixture](https://vitest.dev/guide/test-context) uses the caller's
-   test instance. The host owns the temporary directory and Bubblewrap process.
-2. The guest sees a fresh home, runtime directory, software display and private
-   bus. It checks the shell's home, bus and display before accepting requests.
-3. The host waits for `CINNAMON:ready`. Each `status` line receives one
-   prefixed JSON response. Only sequential calls are supported. The agent
-   evaluates fixed queries. The caller cannot submit arbitrary shell code.
-4. Closing the fixture ends the guest and removes the private directory,
-   including when the test throws. The process lifetime limit is 50 seconds.
+| Command | Expected result |
+| --- | --- |
+| `mise run test:native` | External fixture, failure propagation and cancellation |
+| `mise run test:pool` | One in-shell display test passes and one test is skipped |
+| `mise run test:pool:failure` | Intentional failure, exit 1, original TypeScript assertion location |
+| `mise run test:extensions` | Three native integration tests using the two ZIPs below |
+| `mise run quality:project` | Non-graphical checks including protocol and archive validation |
 
-The prototype only queries session status. GI declarations cover the small
-surface used here. Replace them with verified GIR types before broadening it.
-Keep the native entry points internal until the protocol stabilizes.
+Download
+[Window Memory 0.2.0](https://github.com/J3m5/cinnamon-extensions/releases/tag/window-memory/v0.2.0)
+and
+[Locked Power 1.0.0](https://github.com/J3m5/cinnamon-extensions/releases/tag/locked-power/v1.0.0).
+Keep each ZIP and its matching SHA256SUMS in a separate directory and run
+`sha256sum --check SHA256SUMS` in each. Set the paths before running the suite.
 
-The current fixture implements part of A. Its CJS agent runs in a separate
-process and asks Cinnamon to evaluate fixed queries. The test and assertions
-still execute in Node. A custom pool that only forwards these queries would
-also remain in A.
+```sh
+export WINDOW_MEMORY_ZIP=/path/to/window-memory-v0.2.0.zip
+export LOCKED_POWER_ZIP=/path/to/cinnamon-locked-power-v1.0.0.zip
+mise run test:extensions
+```
 
-## Migration gates
+For watch mode, compile the agent with `mise run test:pool` first, then run
+`mise exec -- pnpm exec vp test --watch --config native/pool.config.ts display.cinnamon`.
+Always select a suite. Running the experimental config without filters includes
+the deliberate failure and the tests requiring external archives.
 
-1. Extract the shared provider, session lifecycle and typed transport.
-   Keep the private desktop boundary and exercise cleanup after guest failure.
-2. Prototype B before expanding A. Use a dedicated Vitest project and a single
-   bundled test. Read `global.display.get_n_monitors()` directly in the shell
-   and assert a positive count there. Deliberately fail a second assertion.
-   Require Vitest to identify both tests, map the failure to its TypeScript
-   line and exit with a failure status. Check that the test and Cinnamon
-   share the same process, then repeat after a watch rerun.
-3. Validate request IDs, protocol versions, cancellation, timeout handling,
-   skipped tests and bounded errors. Keep one desktop per test until reset
-   across tests is demonstrated. Document any Vitest runtime incompatibility.
-4. Restore ZIP validation, explicit read-only fixtures, translations, settings,
-   virtual monitors and GTK clients. Compare Window Memory and Locked Power
-   against the Python baseline using the same public ZIPs. Simulate logind
-   on the private bus and never suspend the workstation.
+## Execution and isolation
 
-Publish a new API only after parity and clean consumer tests. Preserve
-`runCinnamon` for existing users until a documented migration is available.
+- A uses the caller's [Vitest fixture](https://vitest.dev/guide/test-context).
+  The Node host and CJS agent exchange sequential, versioned requests with IDs.
+- B uses a custom `ForksPoolWorker` for the Node side. The Vite plugin bundles
+  a suite with its runtime and replaces the module seen by Vitest with a
+  registration bridge. A separate shell collects names and skip flags. Vitest
+  schedules the resulting cases and runs each selected case in a fresh shell.
+  Module initialization repeats during execution. Avoid side effects there.
+- The agent checks the shell's home, private bus, display and process ID before
+  dispatch. The suite runs via Cinnamon's D-Bus Eval method. Promise results
+  are polled from the agent, so the shell can process input and redraws.
+  Assertion failures carry a CJS stack mapped to the TypeScript test file.
+- Bubblewrap isolates the process tree, network, displays and buses. The host
+  copies only validated ZIP members into a temporary home. Both modes use
+  software rendering. A guest has a 50-second lifetime limit. Cancellation
+  terminates the guest and the host removes its temporary directory.
+- Window Memory exercises separate GTK clients for Wayland and XWayland,
+  reload, placement, quarter tiles and two identically named monitors at
+  125% and 100%. Locked Power uses a private logind substitute. Only the
+  request and keyboard behavior are tested. The host never suspends.
+
+## Remaining work before distribution
+
+The guest uses a small TypeScript runtime with `test`, `test.skip`, `toBe`
+and `toBeGreaterThan`. Vitest manages scheduling and reporting. Full Vitest
+matchers, mocks, snapshots, guest coverage and arbitrary npm imports have not
+been qualified. GI declarations cover the APIs used in these experiments.
+
+The release fixtures are specific to these two versions. Keep the existing
+Python scenarios in the extension workspace as the independent reference.
+Before switching consumers, expose a versioned provider API, test packed
+entry points in a clean project and verify failure locations across imported
+helpers. Preserve `runCinnamon` until a documented migration is available.

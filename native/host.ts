@@ -1,3 +1,5 @@
+import type { CinnamonOptions } from "../src/session.js"
+import { fixtures, install, settings } from "./install.js"
 import { parseStatus } from "./protocol.js"
 import type { Status } from "./protocol.js"
 import type { ChildProcessWithoutNullStreams } from "node:child_process"
@@ -13,7 +15,10 @@ const config = `<busconfig><apparmor mode="disabled"/><type>session</type>
 <policy context="default"><allow send_destination="*"/><allow receive_sender="*"/>
 <allow own="*"/></policy></busconfig>`
 
-const launch = (work: string): ChildProcessWithoutNullStreams =>
+const launch = (
+  work: string,
+  options: CinnamonOptions
+): ChildProcessWithoutNullStreams =>
   spawn(
     "bwrap",
     [
@@ -49,6 +54,13 @@ const launch = (work: string): ChildProcessWithoutNullStreams =>
       "--ro-bind",
       path.resolve("dist/native/agent.js"),
       "/project/agent.js",
+      ...Object.entries(options.files ?? {}).flatMap(
+        ([name, file]: readonly [string, string]) => [
+          "--ro-bind",
+          file,
+          `/project/${name}`,
+        ]
+      ),
       "--chdir",
       "/project",
       "xvfb-run",
@@ -66,6 +78,7 @@ const launch = (work: string): ChildProcessWithoutNullStreams =>
     ],
     {
       env: {
+        ...settings(options),
         HOME: `${root}/home`,
         XDG_RUNTIME_DIR: `${root}/run`,
         TMPDIR: `${root}/tmp`,
@@ -88,10 +101,12 @@ const launch = (work: string): ChildProcessWithoutNullStreams =>
   )
 
 export interface Cinnamon {
+  readonly execute: (bundle: string, name: string | null) => Promise<unknown>
   readonly status: () => Promise<Status>
 }
 const connect = (
-  work: string
+  work: string,
+  options: CinnamonOptions
 ): {
   child: ReturnType<typeof launch>
   done: Promise<number | null>
@@ -99,7 +114,7 @@ const connect = (
   stop: () => Promise<void>
   logs: () => string
 } => {
-  const child = launch(work)
+  const child = launch(work, options)
   let logs = ""
   child.stderr.setEncoding("utf8").on("data", (chunk: string) => {
     logs = (logs + chunk).slice(-3000)
@@ -120,6 +135,8 @@ const connect = (
       // oxlint-disable-next-line no-await-in-loop -- Consume frames in wire order.
       const line = await lines.next()
       if (line.done === true) {
+        // oxlint-disable-next-line no-await-in-loop -- Drain diagnostics on EOF.
+        await done
         throw new Error(`Agent exited: ${logs}`)
       }
       if (line.value.startsWith("CINNAMON:")) {
@@ -139,42 +156,100 @@ const connect = (
 }
 const run = async (
   work: string,
-  use: (session: Cinnamon) => Promise<void>
+  options: CinnamonOptions,
+  use: (session: Cinnamon) => Promise<void>,
+  signal?: Readonly<AbortSignal>
 ): Promise<void> => {
-  const { child, done, read, logs, stop } = connect(work)
+  const { child, done, read, logs, stop } = connect(work, options)
+  const abort = (): void => {
+    child.kill("SIGKILL")
+  }
+  signal?.addEventListener("abort", abort, { once: true })
+  let id = 0
+  let pending = false
+  const request = async (payload: object): Promise<unknown> => {
+    if (pending) {
+      throw new Error("Concurrent session call")
+    }
+    pending = true
+    try {
+      id += 1
+      child.stdin.write(`${JSON.stringify({ version: 1, id, ...payload })}\n`)
+      const reply: unknown = JSON.parse(await read())
+      if (
+        typeof reply !== "object" ||
+        reply === null ||
+        !("version" in reply) ||
+        reply.version !== 1 ||
+        !("id" in reply) ||
+        reply.id !== id ||
+        !("result" in reply)
+      ) {
+        throw new Error("Unexpected agent response")
+      }
+      return reply.result
+    } finally {
+      pending = false
+    }
+  }
   try {
+    signal?.throwIfAborted()
     if ((await read()) !== "ready") {
       throw new Error("Unexpected agent handshake")
     }
     await use({
-      status: async () => {
-        child.stdin.write("status\n")
-        return parseStatus(JSON.parse(await read()))
+      status: async () => parseStatus(await request({ op: "status" })),
+      execute: async (bundle, name) => {
+        const response = await request({ op: "suite", bundle, name })
+        return response
       },
     })
   } finally {
+    signal?.removeEventListener("abort", abort)
     await stop()
   }
   if ((await done) !== 0) {
     throw new Error(`Session failed: ${logs()}`)
   }
 }
-export const withCinnamon = async (
-  use: (session: Cinnamon) => Promise<void>
-): Promise<void> => {
-  const work = await mkdtemp(path.join(tmpdir(), "vitest-cinnamon-native-"))
-  try {
-    await Promise.all(
-      ["home", "run", "tmp"].map(async (name) => {
-        await mkdir(path.join(work, name), { mode: 0o700 })
-      })
-    )
-    await writeFile(path.join(work, "bus.conf"), config)
-    await run(work, use)
-  } finally {
-    await rm(work, { recursive: true, force: true })
-  }
+export interface CinnamonProvider {
+  readonly session: (
+    use: (session: Cinnamon) => Promise<void>,
+    signal?: Readonly<AbortSignal>
+  ) => Promise<void>
 }
+const sessionFor =
+  (options: CinnamonOptions): CinnamonProvider["session"] =>
+  async (
+    use: (session: Cinnamon) => Promise<void>,
+    signal?: Readonly<AbortSignal>
+  ): Promise<void> => {
+    const work = await mkdtemp(path.join(tmpdir(), "vitest-cinnamon-native-"))
+    try {
+      await Promise.all(
+        ["home", "run", "tmp"].map(async (name) => {
+          await mkdir(path.join(work, name), { mode: 0o700 })
+        })
+      )
+      await writeFile(path.join(work, "bus.conf"), config)
+      if (options.archive !== undefined) {
+        await install(work, options.archive)
+      }
+      await run(
+        work,
+        { ...options, files: await fixtures(options) },
+        use,
+        signal
+      )
+    } finally {
+      await rm(work, { recursive: true, force: true })
+    }
+  }
+
+export const nested = (options: CinnamonOptions = {}): CinnamonProvider => ({
+  session: sessionFor(options),
+})
+export const withCinnamon: CinnamonProvider["session"] = nested().session
 
 // Vitest discovers dependencies by parsing the destructured argument.
 export const cinnamonFixture = async (
@@ -182,5 +257,5 @@ export const cinnamonFixture = async (
   {}: object,
   use: (session: Cinnamon) => Promise<void>
 ): Promise<void> => {
-  await withCinnamon(use)
+  await nested().session(use)
 }

@@ -1,3 +1,4 @@
+import { fixtures, members, settings } from "../native/install.js"
 import { expect, test } from "vite-plus/test"
 import { parseStatus } from "../native/protocol.js"
 
@@ -9,4 +10,34 @@ test("refuses incomplete or malformed CJS status messages", () => {
   ]) {
     expect(() => parseStatus(frame)).toThrow("Invalid status")
   }
+})
+
+test("rejects unsafe ZIP layouts and invalid virtual monitors", () => {
+  const base = { path: "unused", uuid: "demo@local" }
+  for (const assets of [
+    ["extension.js"],
+    ["../other"],
+    ["foo//bar"],
+    ["*.json"],
+  ]) {
+    expect(() => members({ ...base, assets })).toThrow("Invalid archive member")
+  }
+  expect(() =>
+    settings({ monitors: [{ width: 1280, height: 720, scale: Number.NaN }] })
+  ).toThrow("Invalid monitor")
+})
+
+test("allows only explicit files and protects the guest entry point", async () => {
+  await expect(
+    fixtures({ files: { "agent.js": "package.json" } })
+  ).rejects.toThrow("Invalid fixture")
+  await expect(
+    fixtures({ files: { "../path": "package.json" } })
+  ).rejects.toThrow("Invalid fixture")
+  await expect(fixtures({ files: { source: "native" } })).rejects.toThrow(
+    "regular file"
+  )
+  expect(
+    Object.keys(await fixtures({ files: { manifest: "package.json" } }))
+  ).toEqual(["manifest"])
 })

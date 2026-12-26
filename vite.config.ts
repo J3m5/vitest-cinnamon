@@ -123,13 +123,36 @@ const config: ReturnType<typeof defineConfig> = defineConfig({
     },
     options: { typeAware: true, typeCheck: true },
     overrides: [
+      // Native lifecycle code and ordered desktop scenarios are procedural.
       {
-        files: [
-          "src/session.ts",
-          "native/host.ts",
-          "tests/**/*.ts",
-          "examples/*.mts",
-        ],
+        files: ["native/**/*.ts"],
+        rules: {
+          "eslint/max-statements": ["error", 20],
+          "oxc/no-optional-chaining": "off",
+          "import/no-relative-parent-imports": "off",
+          "oxc/no-async-await": "off",
+        },
+      },
+      {
+        files: ["native/acceptance/locked.cinnamon.ts"],
+        rules: {
+          // Cinnamon exposes the keybinding checks with leading underscores.
+          "eslint/no-underscore-dangle": [
+            "error",
+            { allow: ["_lookupEntry", "_shouldFilterKeybinding"] },
+          ],
+          "eslint/max-statements": ["error", 36],
+        },
+      },
+      {
+        files: ["native/pool.config.ts", "native/pool/bridge.ts"],
+        rules: {
+          // Vitest and Vite supply mutable contexts and source map payloads.
+          "typescript/prefer-readonly-parameter-types": "off",
+        },
+      },
+      {
+        files: ["src/session.ts", "tests/**/*.ts", "examples/*.mts"],
         rules: {
           "oxc/no-async-await": "off",
           "import/no-relative-parent-imports": "off",
