@@ -89,6 +89,9 @@ const config: ReturnType<typeof defineConfig> = defineConfig({
   test: {
     pool,
     include: ["native/pool/*.cinnamon.ts", "native/acceptance/*.cinnamon.ts"],
+    // The test module embeds a second build with its own transitive imports.
+    // Vitest's disk cache can otherwise replay an obsolete guest protocol.
+    fsModuleCache: false,
     fileParallelism: false,
     testTimeout: 60_000,
     hookTimeout: 60_000,

@@ -5,6 +5,7 @@
 Use A for external end-to-end tests and build toward B for native integration
 tests. Keep both modes. Version 0.2.0 remains the compatibility reference.
 The current experiment is excluded from the published package.
+See the [workspace proposal](workspace-proposal.md) for the distribution plan.
 
 | Mode | Test body and assertions | Session control |
 | --- | --- | --- |
@@ -37,8 +38,9 @@ the host and the test runtime has access to the private shell's objects.
 | Command | Expected result |
 | --- | --- |
 | `mise run test:native` | External fixture, failure propagation and cancellation |
-| `mise run test:pool` | Three in-shell tests pass and one is skipped |
-| `mise run test:pool:failure` | Intentional failure, exit 1, original TypeScript assertion location |
+| `mise run test:pool` | Five passes and one skip across two files |
+| `mise run test:pool:isolated` | Display suite only, three passes and one skip |
+| `mise run test:pool:failure` | One expected failure, one pass, exit 1 |
 | `mise run test:extensions` | Three native integration tests using the two ZIPs below |
 | `mise run quality:project` | Non-graphical checks including protocol and archive validation |
 
@@ -66,9 +68,19 @@ the deliberate failure and the tests requiring external archives.
   The Node host and CJS agent exchange sequential, versioned requests with IDs.
 - B uses a custom `ForksPoolWorker` for the Node side. The Vite plugin bundles
   a suite with its runtime and replaces the module seen by Vitest with a
-  registration bridge. A separate shell collects IDs, names and skip flags. Vitest
-  schedules the resulting cases and runs each selected case in a fresh shell.
-  Module initialization repeats during execution. Avoid side effects there.
+  registration bridge. Each file gets one shell by default. Hooks, module
+  state and desktop mutations persist across selected cases in that file.
+  Restore changed settings and close windows in cleanup hooks.
+- Set `CINNAMON_ISOLATION=test` for direct Vitest runs that need a fresh desktop
+  per case. This adds a collection session and repeats setup and teardown for
+  every case. The lifecycle regression deliberately requires both cases in
+  file mode. Use the display suite to compare the two modes.
+- The guest runs the selection as one batch during the host's `beforeAll`.
+  The host reports results by ID after the batch completes. Compare wall
+  times at file level. Per-case host timings measure result handling.
+  The agent allows about 30 seconds per command, including a complete batch.
+  Use smaller files for slow cases. Retries and fail-fast across the bridge
+  are unqualified.
 - The agent checks the shell's home, private bus, display and process ID before
   dispatch. The suite runs via Cinnamon's D-Bus Eval method. Promise results
   are polled from the agent, so the shell can process input and redraws.
@@ -102,10 +114,14 @@ in three steps.
    [TestRunner](https://vitest.dev/api/advanced/runner) subclass. Its
    `importFile` loads the bundled suite after Vitest starts collection.
    The adapter bypasses snapshot and tracing services.
-3. Call `collectTests` to enumerate cases. The Node bridge registers each
-   case under its full suite name. For execution, `startTests` receives
-   one task ID in a fresh shell. The selected case must report a pass.
-   Hooks such as `beforeAll` therefore run once per selected case.
+3. Start `startTests` once and pause in `onCollected`. Send IDs, names and
+   skip flags to the host. Resume the same runner with the IDs selected by
+   Vitest. Skip inactive suites before hooks run. A worker cleanup listener
+   releases a fully filtered session without running any tests.
+
+The pool disables Vitest's disk module cache. A cached transformation of an
+unchanged test can embed an outdated guest bundle when its runtime changes.
+The plugin still registers imported files for watch mode.
 
 The worker state and `vite-plus/test/internal/browser` exports are private
 contracts. The plugin checks the exact Vitest version before bundling.

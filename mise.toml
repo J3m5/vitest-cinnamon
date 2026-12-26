@@ -97,7 +97,16 @@ env.CINNAMON_NATIVE = "1"
 run = ["pnpm exec tsc -p native", "pnpm exec vp test run tests/native.test.ts"]
 
 [tasks."test:pool"]
-description = "Run native tests inside isolated Cinnamon"
+description = "Run native tests and hook checks in one Cinnamon session per file"
+env.CINNAMON_ISOLATION = "file"
+run = [
+  "pnpm exec tsc -p native",
+  "pnpm exec vp test run --config native/pool.config.ts display.cinnamon lifecycle.cinnamon",
+]
+
+[tasks."test:pool:isolated"]
+description = "Run the display checks in a fresh Cinnamon session per test"
+env.CINNAMON_ISOLATION = "test"
 run = [
   "pnpm exec tsc -p native",
   "pnpm exec vp test run --config native/pool.config.ts display.cinnamon",

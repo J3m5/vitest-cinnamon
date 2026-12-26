@@ -1,14 +1,15 @@
+/// <reference lib="es2024.promise" />
 // oxlint-disable-next-line import/no-unassigned-import -- Vitest reads platform globals during module evaluation.
 import "./platform.js"
 import { TestRunner, expect } from "vite-plus/test"
 import type {
-  RunnerTask,
   RunnerTestCase,
+  RunnerTestFile,
   RunnerTestSuite,
   SerializedConfig,
 } from "vite-plus/test"
 // Internal Vitest 5 API. Keep this boundary together with the version check in the plugin.
-import { collectTests, startTests } from "vite-plus/test/internal/browser"
+import { startTests } from "vite-plus/test/internal/browser"
 
 interface Descriptor {
   readonly id: string
@@ -66,6 +67,7 @@ class CinnamonRunner extends TestRunner {
     super(config as unknown as SerializedConfig)
     this.importFile = load
   }
+  public onCollected?: (files: RunnerTestFile[]) => Promise<void>
   public override trace = withoutTracing
   public override onBeforeRunSuite = skipSnapshots
   public override onAfterRunSuite = skipSnapshots
@@ -74,8 +76,22 @@ class CinnamonRunner extends TestRunner {
 
 const cases = (suite: RunnerTestSuite): RunnerTestCase[] =>
   suite.tasks.flatMap((task) => (task.type === "suite" ? cases(task) : [task]))
-const check = (task: RunnerTask): void => {
-  const failure = task.result?.errors?.[0]
+const select = (suite: RunnerTestSuite, ids: ReadonlySet<string>): boolean => {
+  let active = false
+  for (const task of suite.tasks) {
+    if (task.mode === "skip" || task.mode === "todo") {
+      continue
+    }
+    if (task.type === "suite" ? select(task, ids) : ids.has(task.id)) {
+      active = true
+    } else {
+      task.mode = "skip"
+    }
+  }
+  return active
+}
+const checkSuite = (suite: RunnerTestSuite): void => {
+  const failure = suite.result?.errors?.[0]
   if (failure !== undefined) {
     const error = new Error(failure.message)
     if (failure.stack !== undefined) {
@@ -83,13 +99,10 @@ const check = (task: RunnerTask): void => {
     }
     throw error
   }
-  if (task.type === "suite") {
-    for (const child of task.tasks) {
-      check(child)
+  for (const task of suite.tasks) {
+    if (task.type === "suite") {
+      checkSuite(task)
     }
-  }
-  if (task.result?.state === "fail") {
-    throw new Error(`Failed native task: ${task.name}`)
   }
 }
 const describeTask = (task: RunnerTestCase): Descriptor => ({
@@ -98,11 +111,32 @@ const describeTask = (task: RunnerTestCase): Descriptor => ({
   skipped: task.mode === "skip" || task.mode === "todo",
 })
 
-export const run = async (
+type Results = {
+  id: string
+  state: string | undefined
+  error: string | undefined
+  stack: string | undefined
+}[]
+const results = (file: RunnerTestFile): Results => {
+  checkSuite(file)
+  return cases(file).map((task) => {
+    const failure = task.result?.errors?.[0]
+    return {
+      id: task.id,
+      state: task.result?.state,
+      error: failure?.message,
+      stack: failure?.stack,
+    }
+  })
+}
+
+// Pause after Vitest collection. The host can now apply CLI filters before any hooks run.
+// oxlint-disable-next-line typescript/promise-function-async -- Return the live runner promise across the collection boundary.
+export const run = (
   id: string | null,
   filepath: string,
   load: Load
-): Promise<true | Descriptor[]> => {
+): Promise<Results | Descriptor[]> => {
   const specs = [{ filepath, testIds: id === null ? undefined : [id] }]
   const cleanups: Cleanup[] = []
   const state = {
@@ -119,26 +153,49 @@ export const run = async (
     configurable: true,
     value: state,
   })
-  try {
-    const runner = new CinnamonRunner(load)
-    const [file] = await (id === null ? collectTests : startTests)(
-      specs,
-      runner
-    )
-    if (file === undefined) {
-      throw new Error("Missing Vitest file")
+  const runner = new CinnamonRunner(load)
+  const catalog = Promise.withResolvers<Descriptor[]>()
+  const selection = Promise.withResolvers<string[]>()
+  if (id === null) {
+    runner.onCollected = async ([file]): Promise<void> => {
+      if (file === undefined) {
+        throw new Error("Missing Vitest file")
+      }
+      checkSuite(file)
+      catalog.resolve(cases(file).map((task) => describeTask(task)))
+      select(file, new Set(await selection.promise))
     }
-    check(file)
-    const tasks = cases(file)
-    if (id === null) {
-      return tasks.map((task) => describeTask(task))
-    }
-    const passed = tasks.filter((task) => task.result?.state === "pass")
-    if (passed.length !== 1 || passed[0]?.id !== id) {
-      throw new Error("Selected test did not pass")
-    }
-    return true
-  } finally {
-    await Promise.all(cleanups.map((fn) => fn()))
   }
+  const execute = async (): Promise<Results> => {
+    try {
+      const [file] = await startTests(specs, runner)
+      if (file === undefined) {
+        throw new Error("Missing Vitest file")
+      }
+      return results(file)
+    } finally {
+      await Promise.all(cleanups.map((fn) => fn()))
+    }
+  }
+  const finished = execute()
+  if (id !== null) {
+    return finished
+  }
+  Object.assign(globalThis, {
+    cinnamonSelection: {
+      // oxlint-disable-next-line typescript/promise-function-async -- Resume the already running suite.
+      execute: (encoded: string): Promise<Results> => {
+        const ids: unknown = JSON.parse(encoded)
+        if (
+          !Array.isArray(ids) ||
+          !ids.every((key: unknown) => typeof key === "string")
+        ) {
+          throw new Error("Invalid selection")
+        }
+        selection.resolve(ids)
+        return finished
+      },
+    },
+  })
+  return Promise.race([catalog.promise, finished])
 }
