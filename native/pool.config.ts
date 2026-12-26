@@ -1,4 +1,5 @@
 import path from "node:path"
+import { fileURLToPath } from "node:url"
 import { build, defineConfig } from "vite-plus"
 import { ForksPoolWorker } from "vite-plus/test/node"
 import type { PoolRunnerInitializer } from "vite-plus/test/node"
@@ -33,6 +34,16 @@ const config: ReturnType<typeof defineConfig> = defineConfig({
           plugins: [
             {
               name: "cinnamon-entry",
+              // Only Chai needs these DOM constructors. Keep them local to its module.
+              transform(code, key): string | undefined {
+                if (!key.endsWith("/node_modules/chai/index.js")) {
+                  return undefined
+                }
+                const shim = fileURLToPath(
+                  import.meta.resolve("event-target-shim")
+                )
+                return `import { Event, EventTarget } from ${JSON.stringify(shim)};\n${code}`
+              },
               resolveId(key): string | undefined {
                 return key === entry ? key : undefined
               },

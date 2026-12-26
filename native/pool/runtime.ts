@@ -1,3 +1,17 @@
+import { GLOBAL_EXPECT, JestChaiExpect, chai, setState } from "@vitest/expect"
+import type { Assertion, ExpectStatic } from "@vitest/expect"
+
+chai.use(JestChaiExpect)
+// Vitest attaches matchers to Chai at runtime. Only expose the callable API.
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The plugin augments Chai's assertion prototype.
+const installed = chai.expect as ExpectStatic
+Object.defineProperty(globalThis, GLOBAL_EXPECT, {
+  configurable: true,
+  value: installed,
+})
+setState({ assertionCalls: 0 }, installed)
+export const expect: <T>(actual: T) => Assertion<void, T> = installed
+
 // Bundled by Vite and evaluated in the private Cinnamon shell only.
 type Body = () => void | Promise<void>
 const tests: {
@@ -22,25 +36,6 @@ export const test: Register & { readonly skip: Register } = Object.assign(
     },
   }
 )
-export const expect = (
-  actual: unknown
-): {
-  readonly toBe: (expected: unknown) => void
-  readonly toBeGreaterThan: (expected: number) => void
-} => ({
-  toBe(expected: unknown): void {
-    if (!Object.is(actual, expected)) {
-      throw new Error(
-        `Expected ${String(expected)}, received ${String(actual)}`
-      )
-    }
-  },
-  toBeGreaterThan(expected: number): void {
-    if (typeof actual !== "number" || !(actual > expected)) {
-      throw new Error(`Expected > ${expected}, received ${String(actual)}`)
-    }
-  },
-})
 export const execute = async (
   name: string | null
 ): Promise<true | { name: string; skipped: boolean }[]> => {
