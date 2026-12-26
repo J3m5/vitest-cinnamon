@@ -36,8 +36,9 @@ inputs. Consumers install no private registry dependencies.
 
 `mise run ci:local --ref HEAD` compares the workspace manifests and lockfiles,
 then replays the verification job on the committed tree. For a release, update
-the version in the root and all four manifests together. A matching stable
-tag prepares both archives in one GitHub draft.
+the version in the root and all four manifests together. A matching tag prepares
+both archives in one GitHub draft. Tags ending in `-rc.N` (N starts at 1)
+produce prereleases and leave the latest stable release unchanged.
 
 ## Mint acceptance procedure
 

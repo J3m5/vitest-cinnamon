@@ -12,7 +12,7 @@ from pathlib import Path
 version = json.loads(Path("package.json").read_text())["version"]
 tag = "v" + version
 if len(sys.argv) > 1 and (
-    sys.argv[1] != tag or not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag)
+    sys.argv[1] != tag or not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+(?:-rc\.[1-9][0-9]*)?", tag)
 ):
     raise SystemExit(f"Expected tag {tag}")
 
