@@ -2,7 +2,6 @@
   "entry": [
     "tests/*.test.ts",
     "native/agent.ts",
-    "native/pool.config.ts",
     "native/pool/*.ts",
     "native/acceptance/*.cinnamon.ts",
   ],
