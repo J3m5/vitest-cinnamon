@@ -1,6 +1,25 @@
 node_modules/
 dist/
-coverage/
-*.tsbuildinfo
+.DS_Store
 .env
-.env.local
+.env.*
+coverage/
+*.log
+
+# OS/editor
+.idea/
+
+# Codex: ignore everything except rules/prompts/skills
+.codex/*
+!.codex/rules/
+!.codex/prompts/
+!.codex/skills/
+
+__pycache__/
+
+.stryker-tmp*/
+
+.agents/skills/
+.claude/skills
+.ruff_cache/
+.rumdl_cache/

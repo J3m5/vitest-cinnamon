@@ -1,0 +1,90 @@
+name: vitest-cinnamon
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - if: vars.CINNAMON_LOCAL != '1'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: vars.CINNAMON_LOCAL != '1'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26.15.1"
+          package-manager-cache: false
+      - if: vars.CINNAMON_LOCAL != '1'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - name: Use local tools and offline store
+        if: vars.CINNAMON_LOCAL == '1'
+        run: echo "PATH=$CINNAMON_PATH" >> "$GITHUB_ENV"
+      - name: Install locked dependencies
+        id: install
+        run: |
+          if [ -n "${CINNAMON_STORE:-}" ]; then
+            # ci:local already checked policy against this exact lockfile.
+            pnpm install --frozen-lockfile --offline --trust-lockfile --frozen-store --store-dir "$CINNAMON_STORE"
+          else
+            pnpm install --frozen-lockfile
+          fi
+      - name: Check, test and build
+        id: check
+        run: pnpm run check
+      - name: Verify the distributable package
+        run: |
+          pnpm pack --pack-destination dist
+          /usr/bin/python3 -B scripts/check-package.py
+      - name: Record the locally verified revision
+        if: vars.CINNAMON_LOCAL == '1' && success()
+        run: echo "$CINNAMON_REV" > "$CINNAMON_RESULT"
+
+      - name: Validate release version and prepare assets
+        if: github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted
+        run: /usr/bin/python3 scripts/check-package.py "$GITHUB_REF_NAME"
+      - name: Save verified tarball
+        if: github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: distribution
+          path: |
+            dist/vitest-cinnamon-*.tgz
+            dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: distribution
+          path: distribution
+      - name: Create a draft for manual verification
+        working-directory: distribution
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          asset="vitest-cinnamon-${GITHUB_REF_NAME#v}.tgz"
+          sha256sum --check --strict SHA256SUMS
+          test "$(sha256sum "$asset")" = "$(cat SHA256SUMS)"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/${GITHUB_REF_NAME/\//%2F}" --jq .sha)" = "$GITHUB_SHA"
+          gh release create "$GITHUB_REF_NAME" "$asset" SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes \
+            --title "$GITHUB_REF_NAME" \
+            --notes "Download $asset and SHA256SUMS. Verify with sha256sum -c SHA256SUMS, then follow the installation instructions in the README."

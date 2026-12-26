@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+#MISE description="Run GitHub CI offline on working files or a Git revision"
+#USAGE flag "--ref <ref>" help="Check a commit, branch or tag in a detached worktree" env="CINNAMON_REV"
+#USAGE complete "ref" run="git for-each-ref --format='%(refname:short)' refs/heads refs/tags"
+set -euo pipefail
+
+tmp=$(mktemp -d)
+work="$tmp/work"
+cleanup() {
+  if [[ -f $work/.git ]]; then
+    git worktree remove --force "$work" || exit 1
+  fi
+  rm -rf -- "$tmp"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM HUP
+
+args=()
+revision=working-tree
+if [[ -n ${usage_ref:-} ]]; then
+  revision=$(git rev-parse --verify --end-of-options "${usage_ref}^{commit}")
+  git -c core.hooksPath=/dev/null worktree add --quiet --detach "$work" "$revision"
+  for file in pnpm-lock.yaml package.json pnpm-workspace.yaml mise.lock; do
+    cmp "$file" "$work/$file" || exit 1
+  done
+  args=(-C "$work" --in-place)
+fi
+
+# pnpm keys its policy cache by the original lockfile path.
+XDG_RUNTIME_DIR="$tmp" pnpm install --offline --frozen-store --frozen-lockfile \
+  --lockfile-only --no-trust-lockfile --ignore-scripts --ignore-pnpmfile
+store=$(pnpm store path)
+node=$(dirname "$(realpath "$(command -v node)")")
+pnpm_bin=$(dirname "$(realpath "$(command -v pnpm)")")
+mkdir "$tmp/result"
+arbitre run --check-sandbox
+env -i HOME="$tmp" LANG=C.UTF-8 PATH="$PATH" \
+  CINNAMON_PATH="$node:$pnpm_bin:/usr/bin:/bin" CINNAMON_STORE="$(dirname "$store")" \
+  CINNAMON_RESULT="$tmp/result/verified" CINNAMON_REV="$revision" \
+  arbitre run "${args[@]}" --event push --net=none --sandbox=on --cache=off \
+  --var CINNAMON_LOCAL=1 --pass-env CINNAMON_PATH --pass-env CINNAMON_STORE --pass-env CINNAMON_RESULT --pass-env CINNAMON_REV \
+  --allow-read "$(dirname "$node")" --allow-read "$pnpm_bin" --allow-read "$store" \
+  --allow-write "$tmp/result" .github/workflows/ci.yml
+if [[ ! -f $tmp/result/verified || $(<"$tmp/result/verified") != "$revision" ]]; then
+  echo "The required verification job did not finish" >&2
+  exit 1
+fi
+echo "Verified $revision"

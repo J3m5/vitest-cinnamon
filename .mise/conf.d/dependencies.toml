@@ -1,0 +1,36 @@
+[tasks."deps:check"]
+depends = ["deps:check:mise", "deps:check:pnpm", "deps:check:actions"]
+
+[tasks."deps:check:mise"]
+run = "python3 scripts/tools.py check"
+
+[tasks."deps:check:pnpm"]
+run = "pnpm run taze"
+
+[tasks."deps:check:actions"]
+run = "arbitre update --check --freeze --min-age 0"
+
+[tasks."deps:update"]
+run = [
+  "mise run deps:update:mise",
+  "mise run deps:update:pnpm",
+  "mise run deps:update:actions",
+]
+
+[tasks."deps:update:mise"]
+run = "python3 scripts/tools.py update"
+
+[tasks."deps:update:pnpm"]
+run = "pnpm run deps:update"
+
+[tasks."deps:update:actions"]
+run = "arbitre update --apply --freeze --min-age 0"
+
+[tasks.audit]
+depends = ["audit:secrets", "audit:dependencies"]
+
+[tasks."audit:secrets"]
+run = "git ls-files -co --exclude-standard -z | xargs -0 -r betterleaks fs --redact --"
+
+[tasks."audit:dependencies"]
+run = "osv-scanner scan source --lockfile pnpm-lock.yaml"

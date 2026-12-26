@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+#MISE description="Check each distinct outgoing commit received from hk"
+set -euo pipefail
+
+declare -A seen=()
+while read -r local_ref oid remote_ref remote_oid; do
+  [[ -n $local_ref ]] || continue
+  [[ -n $remote_ref && -n $remote_oid && $oid =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] || exit 1
+  [[ $oid =~ ^0+$ ]] && continue
+  commit=$(git rev-parse --verify --end-of-options "$oid^{commit}")
+  [[ -z ${seen[$commit]:-} ]] || continue
+  seen[$commit]=1
+  mise run ci:local --ref "$commit" </dev/null
+done

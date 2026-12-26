@@ -1,0 +1,49 @@
+{
+  // Visit https://aka.ms/tsconfig to read more about this file
+  "exclude": [
+    "**/.stryker-tmp",
+    "**/dist",
+    "**/node_modules",
+    "tests/fixtures/lint"
+  ],
+  "compilerOptions": {
+    /* Type checking */
+    "exactOptionalPropertyTypes": true,
+    "forceConsistentCasingInFileNames": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "strict": true,
+    /* Modules */
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "noUncheckedSideEffectImports": true,
+    "types": ["node"],
+    /* Language and Environment */
+    "moduleDetection": "force",
+    "target": "ES2022",
+    /* Projects */
+    "incremental": true,
+    /* Output Formatting */
+    "noErrorTruncation": true,
+    /* Emit */
+    "declaration": true,
+    "declarationMap": true,
+    "inlineSources": true,
+    "noEmit": true,
+    "outDir": "dist",
+    "sourceMap": true,
+    /* Interop Constraints */
+    "erasableSyntaxOnly": true,
+    "esModuleInterop": true,
+    "isolatedDeclarations": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    /* Completeness */
+    "skipLibCheck": true
+  }
+}

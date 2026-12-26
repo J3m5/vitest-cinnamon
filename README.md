@@ -1,56 +1,107 @@
 # vitest-cinnamon
 
-Pilote expérimental pour exécuter un scénario dans un bureau Cinnamon Wayland
-imbriqué depuis Vitest. Le projet reste privé et local. La version 0.1.0 lance
-un bureau par scénario. Elle ne fournit pas encore de fournisseur Vitest Browser
-ni de session partagée entre tests.
+Run a trusted Python scenario in a fresh Cinnamon Wayland session and check its
+JSON result in Vitest. Each call starts Xvfb, a private D-Bus daemon and nested
+Cinnamon under Bubblewrap. The driver uses software rendering and checks the
+session, HOME and Wayland socket before running the scenario. It does not need
+a running desktop. It is an ESM test helper, not a Vitest Browser provider.
 
-## Essai autonome
+## Install
 
-Avec Node 26, Python système, PyGObject, Xvfb, xauth, dbus-run-session,
-Cinnamon et XWayland installés, lancer `node examples/smoke.mjs` depuis ce dossier.
+Download the versioned tarball and SHA256SUMS from the same GitHub release.
+For a local build, use the files in `dist/`. From the directory containing both
+files, verify them before adding the tarball to your project.
 
-Le module `src/session.ts` exporte `runCinnamon(path)`. Le chemin est relatif
-au répertoire de travail. Le scénario Python expose `run(query, bus)` et renvoie
-un résultat sérialisable en JSON. Le test TypeScript vérifie ce résultat.
+```sh
+sha256sum --check SHA256SUMS
+pnpm add -D ./vitest-cinnamon-0.2.0.tgz
+```
+
+Keep the tarball in the consuming repository while using a file dependency.
+Once a release is public, its direct GitHub Releases download URL also works
+as a pnpm dependency. No npm registry publication is needed.
+
+The package ships compiled JavaScript, declarations, the TypeScript source and
+the Python driver. It has no runtime npm dependencies. Tested with Node 26 on
+Linux Mint 27, Cinnamon 6.8 and Muffin 6.8. The host needs Xvfb, xauth, XWayland,
+Bubblewrap with user namespaces, Mesa, dbus-run-session and system Python 3
+with PyGObject. GTK clients also need GTK 3.
+
+## Minimal scenario
 
 ```ts
 import { expect, test } from "vitest"
-import { runCinnamon } from "./src/session.ts"
+import { runCinnamon } from "vitest-cinnamon"
 
 test("Wayland", async () => {
-  expect(await runCinnamon("examples/smoke.py")).toMatchObject({
-    wayland: true,
-    privateBus: true,
-  })
-}, 65000)
+  const result = await runCinnamon("tests/desktop.py")
+  expect(result).toEqual({ wayland: true })
+}, 65_000)
 ```
 
-Le pilote utilise un HOME et des paramètres temporaires, un écran Xvfb et un
-bus D-Bus privé pour la session et les services système simulés. Il vérifie
-l’environnement avant de charger le scénario. La fonction `query` utilise
-Cinnamon.Eval dans ce bureau. Lancer uniquement du code de confiance, car les
-processus conservent les droits du compte local. Le pilote termine le groupe de
-processus à la fin du scénario.
+Save the following as `tests/desktop.py`. The two arguments give access to
+Cinnamon Eval and the private session bus. Both D-Bus addresses point to that
+bus. The scenario returns a JSON-serializable value.
 
-## Premier usage
+```python
+def run(query, bus):
+    return {"wayland": query("imports.gi.Meta.is_wayland_compositor()")}
+```
 
-Le projet voisin `cinnamon-locked-power` conserve une copie des deux fichiers
-dans `vendor/vitest-cinnamon` pour permettre un test hors ligne sur un clone
-autonome. Son scénario ajoute un clavier Clutter et un service logind simulé.
+## Fixtures and virtual monitors
 
-## Scénario envisagé pour Window Memory
+Paths resolve from the calling process's working directory. Only the scenario
+and explicitly listed files are mounted from the project. Each fixture key
+is a single filename in the private working directory. Use trusted files only.
 
-1. Ouvrir une fenêtre GTK dans la session de test.
-2. La déplacer par sa barre de titre avec un pointeur virtuel Clutter.
-3. Vérifier que Muffin émet réellement le signal de fin de déplacement.
-4. Fermer puis rouvrir la fenêtre et vérifier sa position et sa taille.
-5. Rejouer le scénario sous Wayland et XWayland.
+```ts
+await runCinnamon("tests/restore.py", {
+  files: { "probe.py": "tests/helpers/probe.py" },
+  archive: {
+    path: "build/demo.zip",
+    uuid: "demo@local",
+    assets: ["settings-schema.json"],
+  },
+  monitors: [
+    { width: 2560, height: 1600, scale: 1.25 },
+    { width: 3840, height: 2160, scale: 1 },
+  ],
+})
+```
 
-La première expérimentation doit valider les entrées virtuelles dans Muffin.
-Le banc de test existant reste dans Window Memory pendant cette étape.
+An optional ZIP must contain a directory named after its UUID, with exactly
+`metadata.json`, `extension.js` and the declared asset files. Use an empty
+asset list for the minimal case. The driver checks the UUID and extracts the
+files to `dist/<uuid>`. The scenario can read `CINNAMON_TEST_EXTENSION_DIR`
+and controls installation, activation and cleanup in the disposable profile.
 
-## Références
+The optional layout arranges one to four outputs from left to right with the
+first as primary. Muffin must support each mode and scale. The driver waits for
+Cinnamon to reach RUNNING and checks the layout before starting the scenario.
+The session timeout is 50 seconds. Use a longer timeout in the test runner.
+Hardware acceleration, physical input and real power transitions are outside
+the scope of these tests.
 
-- [Tests de gestion des fenêtres de ddterm](https://github.com/ddterm/gnome-shell-extension-ddterm/blob/master/tests/test_wm.py)
-- [Tests du compositeur Muffin](https://github.com/linuxmint/muffin/tree/master/src/tests)
+## Development
+
+Review the configuration first. Use Git 2.54 or later for hk.
+
+```sh
+mise trust
+mise install --locked
+mise run install
+mise run hooks:install
+mise run quality:project
+mise run test:nested
+mise run ci:local
+mise run release:prepare
+```
+
+The portable tests run without a desktop. The nested smoke test on Mint is
+separate. Arbitre checks the workflow offline on the working tree or with
+`mise run ci:local --ref HEAD` on a detached worktree. A matching stable
+`vX.Y.Z` tag on GitHub prepares a draft containing the verified archive and
+SHA256SUMS. Check the draft before publishing. The manifest is private to
+prevent accidental npm publication.
+
+[GPL-3.0-or-later](LICENSE)

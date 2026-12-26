@@ -1,0 +1,92 @@
+min_version = "2026.12.11"
+
+[settings.task]
+run_auto_install = false
+
+[tasks.check]
+depends = ["check:files"]
+run = "pnpm run check"
+
+[tasks."check:coverage"]
+run = "pnpm run coverage"
+wait_for = ["typecheck"]
+
+[tasks."check:files"]
+run = "hk check --all --safe --check --no-stage"
+
+[tasks."check:unused"]
+run = "pnpm run knip"
+wait_for = ["check:coverage"]
+
+[tasks."check:vp"]
+run = "pnpm exec vp check"
+
+[tasks.fix]
+depends = ["fix:files"]
+run = "pnpm run fix"
+
+[tasks."fix:files"]
+description = "Apply hk fixes to working files without staging"
+run = "hk fix --safe --no-stage"
+
+[tasks.install]
+run = "pnpm install --frozen-lockfile"
+
+[tasks.lint]
+run = "pnpm run lint"
+
+[tasks.spelling]
+run = "typos --exclude '/_tmp_[0-9]*_[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'"
+
+[tool_alias.arbitre]
+backend = "packslip:github.com/jdx/arbitre"
+
+[tools]
+arbitre = "3.1.0"
+betterleaks = "2.0.3"
+hk = "2.18.0"
+node = "26.15.1"
+osv-scanner = "2.8.1"
+pnpm = "12.30.1"
+rumdl = "0.4.3"
+typos = "1.53.0"
+
+[tasks."hooks:install"]
+# Use a local base even on the first push. ci:push consumes all refs from stdin.
+run = '''
+hk install --mise
+key=hook.hk-pre-push.command
+cmd=$(git config --local --get "$key") || exit 0
+case "$cmd" in
+  *" --from-hook") git config --local "$key" "$cmd --from-ref HEAD --all" ;;
+esac
+'''
+
+[tasks."hooks:uninstall"]
+run = "hk uninstall"
+
+[tasks.build]
+run = "pnpm run build"
+
+[tasks.test]
+depends = ["build"]
+run = "pnpm run test"
+
+[tasks.typecheck]
+run = "pnpm run typecheck"
+
+[tasks.package]
+run = [
+  "pnpm pack --pack-destination dist",
+  "/usr/bin/python3 -B scripts/check-package.py",
+]
+
+[tasks."test:nested"]
+depends = ["package"]
+usage = 'arg "[scenario]" default="examples/smoke.py" help="Trusted Python scenario"'
+run = 'node examples/smoke.mts "$usage_scenario"'
+
+[tasks."release:prepare"]
+description = "Verify the versioned GitHub Releases archive and checksum"
+depends = ["quality:project"]
+run = "mise run package"

@@ -1,0 +1,21 @@
+# The project owns file selection and providers in hk.pkl and the check task.
+[tasks."quality:edit"]
+description = "Check working files with hk and return JSON"
+quiet = true
+run = "hk check --no-fail-fast --safe --check --no-stage --format json --"
+
+[tasks."quality:staged"]
+description = "Check the proposed commit with Git stashing and no accepted findings"
+quiet = true
+env = { HK_BASELINE = "", HK_CACHE = "0" }
+run = "hk run pre-commit --stash git --safe --check --no-stage --format json"
+
+[tasks."quality:locks"]
+description = "Check the active mise locks offline"
+quiet = true
+env = { MISE_OFFLINE = "1" }
+run = "mise lock --check --json"
+
+[tasks."quality:project"]
+description = "Validate active locks and run the project's own checks"
+depends = ["quality:locks", "check"]

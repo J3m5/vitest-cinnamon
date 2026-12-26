@@ -1,4 +1,5 @@
 """Report session isolation without installing any extension."""
+
 import os
 
 

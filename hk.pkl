@@ -1,0 +1,42 @@
+amends "hk:/Config.pkl"
+import "hk:/Config.pkl" as hk
+import "hk:/Builtins.pkl"
+
+local checks = new Mapping<String, hk.Step> {
+  ["markdown"] = Builtins.rumdl
+  ["spelling"] = (Builtins.typos) {
+    exclude = List("mise.lock", "pnpm-lock.yaml", "LICENSE")
+  }
+  ["workflows"] = Builtins.arbitre
+}
+
+hooks {
+  ["check"] { steps = checks }
+  ["fix"] {
+    fix = true
+    steps = checks
+  }
+  ["pre-commit"] {
+    fix = false
+    stash = "git"
+    steps = (checks) {
+      ["secrets"] = Builtins.betterleaks
+      ["lint-ts"] {
+        glob = List("*.ts")
+        exclude = List("tests/fixtures/lint/**")
+        check = new hk.CommandSpec {
+          command = "pnpm exec vp lint -- {{files}}"
+          effect = "read"
+        }
+      }
+    }
+  }
+  ["pre-push"] {
+    steps {
+      ["ci"] {
+        stdin = "{{hook_stdin}}"
+        check = "mise run --raw ci:push"
+      }
+    }
+  }
+}

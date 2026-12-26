@@ -1,8 +1,52 @@
 {
   "name": "vitest-cinnamon",
-  "version": "0.1.0",
-  "license": "GPL-3.0-or-later",
-  "scripts": { "test": "node examples/smoke.mjs" },
+  "version": "0.2.0",
   "private": true,
-  "type": "module"
+  "description": "Run trusted test scenarios in a private nested Cinnamon Wayland session",
+  "license": "GPL-3.0-or-later",
+  "files": [
+    "dist/session.js",
+    "dist/session.d.ts",
+    "dist/session.py",
+    "src/session.ts",
+    "tsconfig.build.json",
+    "tsconfig.json"
+  ],
+  "type": "module",
+  "types": "./dist/session.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/session.d.ts",
+      "import": "./dist/session.js"
+    }
+  },
+  "scripts": {
+    "check": "pnpm run build && vp check && pnpm run typecheck && pnpm run test && pnpm run knip",
+    "format": "vp fmt",
+    "format:ci": "vp fmt --check",
+    "lint": "vp lint",
+    "lint:ci": "vp lint",
+    "fix": "vp check --fix",
+    "taze": "taze latest --include-locked --no-github-actions --exclude pnpm --force --fail-on-error --fail-on-outdated",
+    "test": "vp test run && /usr/bin/python3 -B -m unittest discover -s tests",
+    "coverage": "vp test run --coverage",
+    "typecheck": "tsrs --noEmit",
+    "knip": "knip",
+    "deps:update": "taze latest --include-locked --no-github-actions --exclude pnpm --force --fail-on-error --maturity-period 1 -w && pnpm install",
+    "build": "tsc -p tsconfig.build.json && cp src/session.py dist/session.py",
+    "prepack": "pnpm run build"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@vitest/coverage-v8": "5.1.2",
+    "knip": "6.57.0",
+    "taze": "21.4.0",
+    "tsrs": "7.1.0",
+    "typescript": "7.1.2",
+    "vite-plus": "1.11.1"
+  },
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "packageManager": "pnpm@12.30.1"
 }
