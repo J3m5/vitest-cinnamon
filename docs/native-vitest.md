@@ -1,23 +1,31 @@
 # Vitest and native Cinnamon
 
-## Decision for the prototype
+## Architecture decision, 2026-12-23
 
-Keep one session implementation behind two integration points. These are working
-names for the migration. The existing 0.2.0 tarball remains the compatibility
-reference. The native experiment is local to this checkout and excluded from
-the package.
+Use A for external end-to-end tests and build toward B for native integration
+tests. Keep both modes. Version 0.2.0 remains the compatibility reference.
+The current experiment is excluded from the published package.
 
-| Stage | Test body and assertions | Session owner | Code in the private desktop |
-| --- | --- | --- | --- |
-| 0.2.0 | Vitest on Node checks the final result | Python launcher | Python scenario and Cinnamon |
-| A, first usable integration | Vitest on Node calls typed operations | Test fixture | CJS agent and Cinnamon |
-| B, target to evaluate | Vitest project with a dedicated runner | Worker with per-test isolation | CJS agent, Cinnamon and optional native test modules |
+| Mode | Test body and assertions | Session control |
+| --- | --- | --- |
+| 0.2.0 | Node checks a Python scenario's final result | Python launcher |
+| A, external | Vitest on Node drives Cinnamon through typed commands | Fixture and Cinnamon provider |
+| B, final target | CJS inside the nested Cinnamon shell, alongside the extension | Custom pool and Cinnamon provider |
 
-Start with A. Build B on the same host and message contract. Keep a Node
-worker for Vitest collection, transforms and reporting until a separate
-experiment proves collection, assertions and failures work in CJS itself.
-Running a CJS agent in a separate process does not place tests inside the
-Cinnamon shell. Shell operations still cross the private bus.
+### How B follows [Vitest Browser](https://vitest.dev/guide/browser/)
+
+- Vitest on Node schedules files and reports results. A
+  [custom pool](https://vitest.dev/guide/advanced/pool) connects Vitest to the
+  Cinnamon runtime through `PoolRunnerInitializer` and `PoolWorker`.
+- A Vite plugin transforms and bundles tests for CJS. The worker transfers
+  the bundle, run requests and cancellation over a private protocol.
+- Both modes use a `CinnamonProvider` to start, check and close the isolated
+  desktop. Start with `nested()`. A real desktop would require a separate,
+  explicitly selected provider. The browser-specific `openPage` API has no
+  role in the Cinnamon provider.
+- The in-shell runtime collects and executes tests and evaluates assertions
+  against live objects such as `global.display`. It returns test events,
+  failures and source locations to Vitest. Native objects stay in Cinnamon.
 
 ## What runs today
 
@@ -39,26 +47,28 @@ The prototype only queries session status. GI declarations cover the small
 surface used here. Replace them with verified GIR types before broadening it.
 Keep the native entry points internal until the protocol stabilizes.
 
+The current fixture implements part of A. Its CJS agent runs in a separate
+process and asks Cinnamon to evaluate fixed queries. The test and assertions
+still execute in Node. A custom pool that only forwards these queries would
+also remain in A.
+
 ## Migration gates
 
-1. Separate fixture binding from host lifecycle. Add request IDs, schema
-   versions, cancellation, bounded errors and tests for a dead guest.
-   Verify the socket type and create GTK clients on the private display.
-2. Bring over ZIP content and UUID checks, explicit read-only fixtures,
-   translations, settings and virtual monitor configuration. Maintain
-   rejection tests for invalid archives before installing any extension.
-3. Repeat Window Memory's GTK placement, tiling and mixed-scale reloads,
-   and Locked Power's private logind assertions. Compare with the Python
-   baseline on identical public ZIPs. Never suspend the workstation.
-4. Prototype a [custom pool](https://vitest.dev/guide/advanced/pool) in a
-   separate Vitest project. Map worker start, messages, cancellation and
-   stop to the shared lifecycle. Verify watch reruns, failure locations,
-   skipped tests, timeouts and cleanup. Keep one desktop per test until
-   state reset across tests is demonstrated.
-5. Evaluate native module execution with a bundled CJS test, source maps,
-   result forwarding and deliberate assertion failure. Avoid coupling CJS
-   to browser DOM APIs or unsupported Vitest internals. Keep fixtures usable
-   if the guest cannot host the full runner.
+1. Extract the shared provider, session lifecycle and typed transport.
+   Keep the private desktop boundary and exercise cleanup after guest failure.
+2. Prototype B before expanding A. Use a dedicated Vitest project and a single
+   bundled test. Read `global.display.get_n_monitors()` directly in the shell
+   and assert a positive count there. Deliberately fail a second assertion.
+   Require Vitest to identify both tests, map the failure to its TypeScript
+   line and exit with a failure status. Check that the test and Cinnamon
+   share the same process, then repeat after a watch rerun.
+3. Validate request IDs, protocol versions, cancellation, timeout handling,
+   skipped tests and bounded errors. Keep one desktop per test until reset
+   across tests is demonstrated. Document any Vitest runtime incompatibility.
+4. Restore ZIP validation, explicit read-only fixtures, translations, settings,
+   virtual monitors and GTK clients. Compare Window Memory and Locked Power
+   against the Python baseline using the same public ZIPs. Simulate logind
+   on the private bus and never suspend the workstation.
 
 Publish a new API only after parity and clean consumer tests. Preserve
 `runCinnamon` for existing users until a documented migration is available.
