@@ -7,6 +7,7 @@
         "tests/*.test.ts",
         "tests/fixtures/bundle/*.ts",
         "tests/**/*.cinnamon.ts",
+        "tests/pool/interrupt.ts",
         "examples/*.mts",
       ],
     },

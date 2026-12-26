@@ -1,3 +1,4 @@
+/// <reference lib="es2024.promise" />
 import { env } from "node:process"
 import { test as base, expect } from "vite-plus/test"
 import { cinnamonFixture, withCinnamon } from "vitest-cinnamon/nested"
@@ -38,6 +39,7 @@ test.skipIf(env["CINNAMON_NATIVE"] !== "1")(
   "interrupts an uncompleted guest command on cancellation",
   async () => {
     const controller = new AbortController()
+    const reason = new Error("cancel pending command")
     await expect(
       withCinnamon(async (session) => {
         const pending = session.execute(
@@ -45,11 +47,32 @@ test.skipIf(env["CINNAMON_NATIVE"] !== "1")(
           "pending"
         )
         setTimeout(() => {
-          controller.abort()
+          controller.abort(reason)
         }, 100)
         await pending
       }, controller.signal)
-    ).rejects.toThrow("Agent exited")
+    ).rejects.toBe(reason)
   },
   65_000
+)
+
+test.skipIf(env["CINNAMON_NATIVE"] !== "1")(
+  "releases the desktop even when the host callback is waiting",
+  async () => {
+    const controller = new AbortController()
+    const reason = new Error("cancel idle session")
+    const gate = Promise.withResolvers<boolean>()
+    try {
+      await expect(
+        withCinnamon(async (session) => {
+          await session.status()
+          controller.abort(reason)
+          await gate.promise
+        }, controller.signal)
+      ).rejects.toBe(reason)
+    } finally {
+      gate.resolve(true)
+    }
+  },
+  15_000
 )

@@ -3,10 +3,18 @@
 #MISE depends=["build"]
 set -euo pipefail
 
-log=$(mktemp)
-trap 'rm -f -- "$log"' EXIT
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+log="$work/diagnostics"
+export TMPDIR="$work" CINNAMON_ISOLATION=file NO_COLOR=1
+check_profiles() {
+  if compgen -G "$work/vitest-cinnamon-native-*" >/dev/null; then
+    echo "Temporary Cinnamon profile left behind" >&2
+    exit 1
+  fi
+}
 status=0
-NO_COLOR=1 pnpm exec vp test run --config tests/pool.config.ts failure.cinnamon >"$log" 2>&1 || status=$?
+pnpm exec vp test run --config tests/pool.config.ts failure.cinnamon >"$log" 2>&1 || status=$?
 cat "$log"
 [[ $status == 1 ]]
 grep -Fq '2 failed | 1 passed' "$log"
@@ -18,3 +26,12 @@ if grep -Eq 'Unhandled Errors|Teardown Error' "$log"; then
   exit 1
 fi
 echo 'Both expected failures and the passing sibling were reported correctly.'
+check_profiles
+
+# A fully filtered file collects tests but never reaches the host beforeAll.
+pnpm exec vp test run --config tests/pool.config.ts display.cinnamon \
+  --testNamePattern '^no matching Cinnamon test$' >"$log" 2>&1 || { cat "$log"; exit 1; }
+cat "$log"
+grep -Fq '4 skipped' "$log"
+check_profiles
+echo 'The filtered suite released its private desktop.'

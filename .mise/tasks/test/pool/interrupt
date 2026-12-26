@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+#MISE description="Cancel real Vitest runs and check desktop processes and temporary profiles"
+#MISE depends=["build"]
+set -euo pipefail
+
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+for isolation in file test; do
+  mkdir "$work/$isolation"
+  status=0
+  # Vitest sets exit code 1 for an interrupted run in either mode.
+  TMPDIR="$work/$isolation" CINNAMON_ISOLATION="$isolation" \
+    setsid --wait node tests/pool/interrupt.ts >"$work/log" 2>&1 || status=$?
+  if [[ $status != 1 ]] || ! grep -Fxq 'Desktop cleanup verified' "$work/log"; then
+    cat "$work/log" >&2
+    exit 1
+  fi
+  echo "Verified cancellation and cleanup with isolation=$isolation"
+done

@@ -114,6 +114,7 @@ const connect = (
   child: ReturnType<typeof launch>
   done: Promise<number | null>
   read: () => Promise<string>
+  exited: () => Promise<never>
   stop: () => Promise<void>
   logs: () => string
 } => {
@@ -132,15 +133,17 @@ const connect = (
   const done = new Promise<number | null>((resolve) => {
     child.once("close", resolve)
   })
+  const exited = async (): Promise<never> => {
+    await done
+    throw new Error(`Agent exited: ${logs}`)
+  }
   const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]()
   const read = async (): Promise<string> => {
     for (;;) {
       // oxlint-disable-next-line no-await-in-loop -- Consume frames in wire order.
       const line = await lines.next()
       if (line.done === true) {
-        // oxlint-disable-next-line no-await-in-loop -- Drain diagnostics on EOF.
-        await done
-        throw new Error(`Agent exited: ${logs}`)
+        return exited()
       }
       if (line.value.startsWith("CINNAMON:")) {
         return line.value.slice("CINNAMON:".length)
@@ -155,7 +158,7 @@ const connect = (
     await done
     clearTimeout(timer)
   }
-  return { child, done, read, logs: () => logs, stop }
+  return { child, done, read, exited, logs: () => logs, stop }
 }
 const run = async (
   work: string,
@@ -163,7 +166,8 @@ const run = async (
   use: (session: Cinnamon) => Promise<void>,
   signal?: Readonly<AbortSignal>
 ): Promise<void> => {
-  const { child, done, read, logs, stop } = connect(work, options)
+  signal?.throwIfAborted()
+  const { child, done, read, exited, logs, stop } = connect(work, options)
   const abort = (): void => {
     child.kill("SIGKILL")
   }
@@ -171,6 +175,7 @@ const run = async (
   let id = 0
   let pending = false
   const request = async (payload: object): Promise<unknown> => {
+    signal?.throwIfAborted()
     if (pending) {
       throw new Error("Concurrent session call")
     }
@@ -196,21 +201,27 @@ const run = async (
     }
   }
   try {
-    signal?.throwIfAborted()
     if ((await read()) !== "ready") {
       throw new Error("Unexpected agent handshake")
     }
-    await use({
+    signal?.throwIfAborted()
+    const active = use({
       status: async () => parseStatus(await request({ op: "status" })),
       execute: async (bundle, name) => {
         const response = await request({ op: "suite", bundle, name })
         return response
       },
     })
+    // A caller can be waiting on its own work when the desktop goes away.
+    await Promise.race([active, exited()])
+  } catch (error) {
+    signal?.throwIfAborted()
+    throw error
   } finally {
     signal?.removeEventListener("abort", abort)
     await stop()
   }
+  signal?.throwIfAborted()
   if ((await done) !== 0) {
     throw new Error(`Session failed: ${logs()}`)
   }
@@ -227,6 +238,7 @@ const sessionFor =
     use: (session: Cinnamon) => Promise<void>,
     signal?: Readonly<AbortSignal>
   ): Promise<void> => {
+    signal?.throwIfAborted()
     const work = await mkdtemp(path.join(tmpdir(), "vitest-cinnamon-native-"))
     try {
       await Promise.all(

@@ -39,9 +39,10 @@ the host and the test runtime has access to the private shell's objects.
 | --- | --- |
 | `mise run test:native` | External fixture, failure propagation and cancellation |
 | `mise run test:pool` | Six passes and one skip across three files |
-| `mise run test:pool:isolated` | Display suite only, three passes and one skip |
+| `mise run test:pool:isolated` | Display and private home checks, five passes and one skip |
 | `mise run test:pool:failure` | Two expected failures, one pass, exit 1 |
-| `mise run test:pool:diagnostics` | Verify both expected errors and the helper stack, exit 0 |
+| `mise run test:pool:diagnostics` | Verify error locations and cleanup after filtering, exit 0 |
+| `mise run test:pool:interrupt` | Cancel both isolation modes and check cleanup, exit 0 |
 | `mise run test:extensions` | Three native integration tests using the two ZIPs below |
 | `mise run quality:project` | Non-graphical checks including protocol and archive validation |
 
@@ -61,7 +62,8 @@ mise run test:extensions
 For watch mode, compile the agent with `mise run test:pool` first, then run
 `mise exec -- pnpm exec vp test --watch --config tests/pool.config.ts display.cinnamon`.
 Always select a suite. Running the experimental config without filters includes
-the deliberate failure and the tests requiring external archives.
+the deliberate failures, a test that waits for cancellation, and the tests
+requiring external archives.
 
 ## Execution and isolation
 
@@ -75,7 +77,9 @@ the deliberate failure and the tests requiring external archives.
 - Set `CINNAMON_ISOLATION=test` for direct Vitest runs that need a fresh desktop
   per case. This adds a collection session and repeats setup and teardown for
   every case. The lifecycle regression deliberately requires both cases in
-  file mode. Use the display suite to compare the two modes.
+  file mode. The isolated suite writes a marker to each private home and
+  checks that the next case cannot see it. Running that suite in file mode
+  deliberately fails the second case.
 - The guest runs the selection as one batch during the host's `beforeAll`.
   The host reports results by ID after the batch completes. Compare wall
   times at file level. Per-case host timings measure result handling.
@@ -139,7 +143,7 @@ The plugin still registers imported files for watch mode.
 
 The worker state and `vite-plus/test/internal/browser` exports are private
 contracts. The config checks the exact Vitest version before bundling.
-File mode also requires cancellation and cleanup listeners on the host worker.
+Both modes require cancellation and cleanup listeners on the host worker.
 The compatibility test simulates an unsupported version. It only proves the
 guard rejects that version.
 When upgrading, review the upstream tester and rerun both success and
@@ -151,8 +155,28 @@ until the promise settles and queued callbacks drain. A standalone probe
 without the loop crashed on exit after reporting an assertion failure.
 The nested Cinnamon shell already runs this loop.
 
+## Cancellation checks on Mint
+
+The interruption task requires Linux `setsid` and `ps`. It runs Vitest in a
+separate process session for each mode, waits for a marker written by a
+running guest test and invokes `cancelCurrentRun("keyboard-input")`. It checks
+that cancellation completes within five seconds and Vitest exits with code 1.
+The task succeeds only after checking the reported result, the temporary
+profiles and the guest processes in that session.
+
+In file mode, cancellation interrupts the shared `beforeAll` batch. Vitest
+reports a failed suite with `RunCancelledError` and skips the pending case.
+In test mode, Vitest skips the interrupted case. The worker waits for the
+provider to finish removing the profile even when the test ends early.
+
+Direct callers can pass an `AbortSignal` to `nested().session(use, signal)`.
+An already aborted signal prevents startup. During execution, the session
+rejects with the abort reason after cleanup. The caller must pass the signal
+to any independent Node operations it starts inside `use`. These checks cover
+cooperative cancellation. A forced kill of the Node host can leave files.
+
 ## Limitations
 
 Mocks, snapshots, guest coverage and arbitrary npm imports remain unqualified. GI declarations cover
-the APIs used by these tests. The release fixtures target the specified extension versions. Keep the
-Python scenarios as an independent reference.
+the APIs used by these tests. The release fixtures target the specified extension versions.
+The extension workspace separately checks its Python installer against the built ZIPs.

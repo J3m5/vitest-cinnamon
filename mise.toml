@@ -105,10 +105,12 @@ run = [
 ]
 
 [tasks."test:pool:isolated"]
-description = "Run the display checks in a fresh Cinnamon session per test"
+description = "Verify a fresh Cinnamon profile and display per test"
 env.CINNAMON_ISOLATION = "test"
 depends = ["build"]
-run = ["pnpm exec vp test run --config tests/pool.config.ts display.cinnamon"]
+run = [
+  "pnpm exec vp test run --config tests/pool.config.ts display.cinnamon isolated.cinnamon",
+]
 
 [tasks."test:extensions"]
 description = "Check public ZIPs from WINDOW_MEMORY_ZIP and LOCKED_POWER_ZIP inside Cinnamon"

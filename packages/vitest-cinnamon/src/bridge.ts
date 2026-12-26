@@ -112,6 +112,40 @@ const report = (rows: unknown, entry: Entry, decode: Decode): void => {
   }
 }
 
+class RunCancelledError extends Error {
+  public override readonly name = "RunCancelledError"
+}
+
+// Vitest may finish a cancelled test before its async body has unwound.
+// Keep the worker alive until Bubblewrap exits and the private home is gone.
+const workerProvider = (desktop: CinnamonOptions): CinnamonProvider => {
+  const provider = nested(desktop)
+  const controller = new AbortController()
+  const active = new Set<Promise<void>>()
+  const unsubscribe = __vitest_worker__.onCancel(() => {
+    controller.abort(new RunCancelledError("Cinnamon run cancelled"))
+  })
+  __vitest_worker__.onCleanup(async () => {
+    unsubscribe()
+    await Promise.allSettled(active)
+  })
+  return {
+    session: async (use, signal): Promise<void> => {
+      const cancellation =
+        signal === undefined
+          ? controller.signal
+          : AbortSignal.any([controller.signal, signal])
+      const session = provider.session(use, cancellation)
+      active.add(session)
+      try {
+        await session
+      } finally {
+        active.delete(session)
+      }
+    },
+  }
+}
+
 const isolated = async (
   provider: CinnamonProvider,
   bundle: string,
@@ -142,10 +176,6 @@ const shared = async (
 ): Promise<void> => {
   const collected = Promise.withResolvers<Entry[]>()
   const selection = Promise.withResolvers<string[]>()
-  const controller = new AbortController()
-  const unsubscribe = __vitest_worker__.onCancel(() => {
-    controller.abort()
-  })
   const results: { rows?: unknown } = {}
   let waiting = false
   const done = provider.session(async (session) => {
@@ -162,9 +192,8 @@ const shared = async (
       )
       results.rows = decode(reply, "suite")
     }
-  }, controller.signal)
+  })
   __vitest_worker__.onCleanup(async () => {
-    unsubscribe()
     // A fully filtered file never enters beforeAll. Other errors already reach Vitest.
     if (waiting) {
       selection.resolve([])
@@ -186,6 +215,7 @@ const shared = async (
     })
     waiting = false
     selection.resolve(ids)
+    // Never let an interrupted batch look like a successful beforeAll.
     await done
   })
   for (const entry of entries) {
@@ -209,15 +239,14 @@ export const register = async (
     throw new Error("Expected CINNAMON_ISOLATION=file or test")
   }
   if (
-    isolation === "file" &&
     // oxlint-disable-next-line unicorn/no-typeof-undefined -- A missing injected global would throw on direct access.
-    (typeof __vitest_worker__ === "undefined" ||
-      typeof __vitest_worker__.onCancel !== "function" ||
-      typeof __vitest_worker__.onCleanup !== "function")
+    typeof __vitest_worker__ === "undefined" ||
+    typeof __vitest_worker__.onCancel !== "function" ||
+    typeof __vitest_worker__.onCleanup !== "function"
   ) {
-    throw new Error("Missing Vitest worker cancellation or cleanup support")
+    throw new TypeError("Missing Vitest worker cancellation or cleanup support")
   }
-  const provider = nested(desktop)
+  const provider = workerProvider(desktop)
   const decode = decoder(sources, map)
   const run = isolation === "test" ? isolated : shared
   await run(provider, bundle, decode)
