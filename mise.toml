@@ -90,3 +90,8 @@ run = 'node examples/smoke.mts "$usage_scenario"'
 description = "Verify the versioned GitHub Releases archive and checksum"
 depends = ["quality:project"]
 run = "mise run package"
+
+[tasks."test:native"]
+description = "Exercise the experimental Node and CJS fixture on a private desktop"
+env.CINNAMON_NATIVE = "1"
+run = ["pnpm exec tsc -p native", "pnpm exec vp test run tests/native.test.ts"]

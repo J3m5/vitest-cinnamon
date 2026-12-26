@@ -1,1 +1,1 @@
-{ "entry": ["tests/*.test.ts"] }
+{ "entry": ["tests/*.test.ts", "native/agent.ts"], "ignoreBinaries": ["bwrap"] }

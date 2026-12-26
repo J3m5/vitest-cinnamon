@@ -124,7 +124,12 @@ const config: ReturnType<typeof defineConfig> = defineConfig({
     options: { typeAware: true, typeCheck: true },
     overrides: [
       {
-        files: ["src/session.ts", "tests/**/*.ts", "examples/*.mts"],
+        files: [
+          "src/session.ts",
+          "native/host.ts",
+          "tests/**/*.ts",
+          "examples/*.mts",
+        ],
         rules: {
           "oxc/no-async-await": "off",
           "import/no-relative-parent-imports": "off",
