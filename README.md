@@ -2,7 +2,7 @@
 
 Build Cinnamon extensions and run trusted integration tests inside a private
 Cinnamon Wayland desktop. This [pnpm workspace](docs/workspace.md) produces
-two archives. Version 0.3.0-rc.1 is a release candidate.
+two archives. Version 0.3.0-rc.2 is a release candidate.
 
 - [vite-plugin-cinnamon](packages/vite-plugin-cinnamon/README.md) builds
   JavaScript bundles for Cinnamon with Vite+.
@@ -16,15 +16,15 @@ driver uses software rendering and checks the session before running code.
 ## Install
 
 Download both archives and `SHA256SUMS` from the
-[release candidate](https://github.com/J3m5/vitest-cinnamon/releases/tag/v0.3.0-rc.1)
+[release candidate](https://github.com/J3m5/vitest-cinnamon/releases/tag/v0.3.0-rc.2)
 or build them in `dist/` with `mise run install` and `mise run package`. Then
 verify both archives and install the package you need. Use Vite+ 1.12.0 for
 the native pool and compiler.
 
 ```sh
 sha256sum --check SHA256SUMS
-pnpm add -D ./vitest-cinnamon-0.3.0-rc.1.tgz vite-plus@1.12.0
-pnpm add -D ./vite-plugin-cinnamon-0.3.0-rc.1.tgz
+pnpm add -D ./vitest-cinnamon-0.3.0-rc.2.tgz vite-plus@1.12.0
+pnpm add -D ./vite-plugin-cinnamon-0.3.0-rc.2.tgz
 ```
 
 Keep the tarball in the consuming repository while using a file dependency.
