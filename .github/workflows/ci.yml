@@ -77,12 +77,17 @@ jobs:
       - name: Create a draft for manual verification
         working-directory: distribution
         env:
+          CINNAMON_LOCAL: ${{ vars.CINNAMON_LOCAL }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           asset="vitest-cinnamon-${GITHUB_REF_NAME#v}.tgz"
           sha256sum --check --strict SHA256SUMS
           test "$(sha256sum "$asset")" = "$(cat SHA256SUMS)"
+          if [[ "$CINNAMON_LOCAL" == 1 ]]; then
+            echo "Verified release files offline. Skipping GitHub draft."
+            exit 0
+          fi
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/${GITHUB_REF_NAME/\//%2F}" --jq .sha)" = "$GITHUB_SHA"
           gh release create "$GITHUB_REF_NAME" "$asset" SHA256SUMS \
             --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes \
