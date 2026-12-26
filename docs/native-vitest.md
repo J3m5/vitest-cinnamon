@@ -37,7 +37,7 @@ the host and the test runtime has access to the private shell's objects.
 | Command | Expected result |
 | --- | --- |
 | `mise run test:native` | External fixture, failure propagation and cancellation |
-| `mise run test:pool` | Two in-shell tests pass and one is skipped |
+| `mise run test:pool` | Three in-shell tests pass and one is skipped |
 | `mise run test:pool:failure` | Intentional failure, exit 1, original TypeScript assertion location |
 | `mise run test:extensions` | Three native integration tests using the two ZIPs below |
 | `mise run quality:project` | Non-graphical checks including protocol and archive validation |
@@ -66,7 +66,7 @@ the deliberate failure and the tests requiring external archives.
   The Node host and CJS agent exchange sequential, versioned requests with IDs.
 - B uses a custom `ForksPoolWorker` for the Node side. The Vite plugin bundles
   a suite with its runtime and replaces the module seen by Vitest with a
-  registration bridge. A separate shell collects names and skip flags. Vitest
+  registration bridge. A separate shell collects IDs, names and skip flags. Vitest
   schedules the resulting cases and runs each selected case in a fresh shell.
   Module initialization repeats during execution. Avoid side effects there.
 - The agent checks the shell's home, private bus, display and process ID before
@@ -84,43 +84,39 @@ the deliberate failure and the tests requiring external archives.
 
 ## Reusing Vitest inside CJS
 
-The Node side runs Vitest 5.1.2 via Vite+ 1.12.0. The guest registers
-`JestChaiExpect` from `@vitest/expect` 5.1.2 on the Chai instance exported by
-that package. It initializes matcher state once per isolated shell. Keep this
-dependency aligned with the Vitest version used by Vite+.
+The host and guest use Vitest 5.1.2 through Vite+ 1.12.0. Import `test`,
+`describe`, `beforeEach` and `expect` from `vite-plus/test` in guest suites.
+The display suite checks duplicate leaf names, a hook, assertion counts,
+a skipped test, native values and asynchronous matchers.
 
-CJS lacks the DOM constructors used during Chai initialization. The Vite
-plugin imports `Event` and `EventTarget` from `event-target-shim` 6.0.2 into
-the Chai module only. Check this transform when updating Chai. The display
-suite covers identity, ordering, deep equality, containment, negation, thrown
-errors and a resolved promise. Always await asynchronous assertions. The
-deliberate failure checks the original TypeScript location.
+The adapter follows the Vitest Browser
+[worker state](https://github.com/vitest-dev/vitest/blob/v5.1.2/packages/browser/src/client/tester/state.ts)
+and
+[runner](https://github.com/vitest-dev/vitest/blob/v5.1.2/packages/browser/src/client/tester/runner.ts)
+in three steps.
 
-### Runner experiments on Mint 27
+1. Supply missing events, cancellation primitives and a monotonic GLib clock
+   in the disposable shell. The browser entry of `abort-controller` assumes
+   a global constructor, so the bundle selects its ESM implementation.
+2. Install a minimal `__vitest_worker__` before constructing a
+   [TestRunner](https://vitest.dev/api/advanced/runner) subclass. Its
+   `importFile` loads the bundled suite after Vitest starts collection.
+   The adapter bypasses snapshot and tracing services.
+3. Call `collectTests` to enumerate cases. The Node bridge registers each
+   case under its full suite name. For execution, `startTests` receives
+   one task ID in a fresh shell. The selected case must report a pass.
+   Hooks such as `beforeAll` therefore run once per selected case.
 
-We built separate bundles with Vite and evaluated them inside disposable
-Cinnamon 6.8 sessions with the existing PID check. The runner probes used
-a temporary project outside this repository.
+The worker state and `vite-plus/test/internal/browser` exports are private
+contracts. The plugin checks the exact Vitest version before bundling.
+When upgrading, review the upstream tester and rerun both success and
+failure checks, the archive scenarios and watch mode. The deliberate
+failure should resolve to `native/pool/failure.cinnamon.ts:5:43`.
 
-| Probe | Result |
-| --- | --- |
-| `@vitest/runner@5.1.2` | No matching release in the npm registry |
-| `@vitest/runner@4.1.12` | `startTests` returned a pass and an intentional failure after adding AbortController |
-| `vite-plus/test/worker` | Bundle initialization accessed the missing Node global `process` |
-| `TestRunner` from `vite-plus/test` | Construction requires Vitest worker state |
-
-The v4 probe used `abort-controller@3.0.0` via its ESM distribution. Its
-browser entry expects a pre-existing global. A standalone CJS run also
-emitted GLib timer cleanup warnings. Keep this probe out of the dependency
-graph to avoid coupling v4 task semantics to a v5 host.
-
-The public v5 constructor reached `getWorkerState` after defining the build
-mode and supplying DOM events, AbortController and a monotonic clock.
-The Node worker state is unavailable in the Cinnamon process.
-
-Use the [Vitest runner API](https://vitest.dev/api/advanced/runner) on the
-host. Keep the small in-shell registry for `test`, `test.skip` and dispatch.
-A full guest runner would need a supported worker context and module loader.
+When probing a bundle with standalone `cjs`, keep a GLib main loop running
+until the promise settles and queued callbacks drain. A standalone probe
+without the loop crashed on exit after reporting an assertion failure.
+The nested Cinnamon shell already runs this loop.
 
 ## Remaining work before distribution
 

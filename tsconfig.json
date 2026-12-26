@@ -21,6 +21,9 @@
     /* Modules */
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
+    "paths": {
+      "event-target-shim": ["./node_modules/event-target-shim/index.d.ts"]
+    },
     "noUncheckedSideEffectImports": true,
     "types": ["node"],
     /* Language and Environment */

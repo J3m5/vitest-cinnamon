@@ -191,9 +191,9 @@ importers:
       '@vitest/coverage-v8':
         specifier: 5.1.2
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
-      '@vitest/expect':
-        specifier: 5.1.2
-        version: 5.1.2
+      abort-controller:
+        specifier: 3.0.0
+        version: 3.0.0
       event-target-shim:
         specifier: 6.0.2
         version: 6.0.2
@@ -998,9 +998,6 @@ packages:
       '@vitest/browser':
         optional: true
 
-  '@vitest/expect@5.1.2':
-    resolution: {integrity: sha512-wqdz8e2EW1LVMPepdPQBuGz52e25fUgrC9iAA99zuU6yk2tjPfJaFm5aIr8UgGhtyktNdi9W5RLGJRcJYKAGFA==}
-
   '@vitest/istanbul-lib-coverage@2.2.0':
     resolution: {integrity: sha512-EE9K4fKe9DNzEqtQfjZQrWssv8PbZvOPY4lPjmG9aBPiUfcqBzUTqvy1/hqX65x/cCa5o39tAHRw7BDfiWZz4w==}
     engines: {node: '>=22'}
@@ -1185,6 +1182,10 @@ packages:
     cpu: [x64]
     os: [win32]
 
+  abort-controller@3.0.0:
+    resolution: {integrity: sha512-h8lQ8tacZYnR3vNQTgibj+tODHI5/+l06Au2Pcriv/Gmet0eaj4TwWH41sO9wnHDiQsEj19q0drzdWdeAHtweg==}
+    engines: {node: '>=6.5'}
+
   ansi-regex@5.0.1:
     resolution: {integrity: sha512-quJQXlTSUGL2LH9SUXo8VwsY4soanhgo6LNSm84E1LBcE8s3O0wpdiRzyR9z/ZZJMlMWv37qOOb9pdJlMUEKFQ==}
     engines: {node: '>=8'}
@@ -1233,6 +1234,10 @@ packages:
 
   estree-walker@3.0.3:
     resolution: {integrity: sha512-7RUKfXgSMMkzt6ZuXmqapOurLGPPfgj6l9uRZ7lRGolvk0y2yocc35LdcxKC5PQZdn2DMqioAQ2NoWcrTKmm6g==}
+
+  event-target-shim@5.0.1:
+    resolution: {integrity: sha512-i/2XbnSz/uxRCU6+NdVJgKWDTM427+MqYbkQzD321DuCQJUqOuJKIA0IM2+W2xtYHdKOmZ4dR6fExsd4SXL+WQ==}
+    engines: {node: '>=6'}
 
   event-target-shim@6.0.2:
     resolution: {integrity: sha512-8q3LsZjRezbFZ2PN+uP+Q7pnHUMmAOziU2vA2OwoFaKIXxlxl38IylhSSgUorWu/rf4er67w0ikBqjBFk/pomA==}
@@ -2145,15 +2150,6 @@ snapshots:
     optionalDependencies:
       '@vitest/browser': 5.1.2(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(jiti@2.7.0)(typescript@7.1.2)(yaml@2.9.1))(vitest@5.1.2)
 
-  '@vitest/expect@5.1.2':
-    dependencies:
-      '@standard-schema/spec': 1.1.0
-      '@types/chai': 5.2.3
-      '@vitest/spy': 5.1.2
-      '@vitest/utils': 5.1.2
-      chai: 6.3.0
-      tinyrainbow: 3.2.1
-
   '@vitest/istanbul-lib-coverage@2.2.0': {}
 
   '@vitest/istanbul-lib-report@2.2.0':
@@ -2265,6 +2261,10 @@ snapshots:
   '@yuku-toolchain/win32-x64@0.30.2':
     optional: true
 
+  abort-controller@3.0.0:
+    dependencies:
+      event-target-shim: 5.0.1
+
   ansi-regex@5.0.1: {}
 
   ansi-styles@5.2.0: {}
@@ -2300,6 +2300,8 @@ snapshots:
   estree-walker@3.0.3:
     dependencies:
       '@types/estree': 1.0.11
+
+  event-target-shim@5.0.1: {}
 
   event-target-shim@6.0.2: {}
 
@@ -2781,7 +2783,7 @@ snapshots:
 time:
   '@types/node@26.6.12': '2026-12-10T11:38:42.682Z'
   '@vitest/coverage-v8@5.1.2': '2026-11-25T11:50:54.136Z'
-  '@vitest/expect@5.1.2': '2026-11-25T11:51:51.932Z'
+  abort-controller@3.0.0: '2019-03-30T09:15:32.384Z'
   event-target-shim@6.0.2: '2021-01-07T08:11:13.294Z'
   knip@6.58.0: '2026-12-23T18:16:24.352Z'
   taze@21.4.0: '2026-12-22T08:18:19.706Z'

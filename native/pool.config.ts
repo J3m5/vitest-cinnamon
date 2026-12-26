@@ -1,7 +1,7 @@
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { build, defineConfig } from "vite-plus"
-import { ForksPoolWorker } from "vite-plus/test/node"
+import { ForksPoolWorker, version } from "vite-plus/test/node"
 import type { PoolRunnerInitializer } from "vite-plus/test/node"
 
 class CinnamonWorker extends ForksPoolWorker {
@@ -25,31 +25,35 @@ const config: ReturnType<typeof defineConfig> = defineConfig({
         if (!id.endsWith(".cinnamon.ts")) {
           return undefined
         }
+        if (version !== "5.1.2") {
+          throw new Error(
+            `Recheck the CJS worker adapter for Vitest ${version}`
+          )
+        }
         const entry = path.resolve("native/cinnamon-entry.ts")
         const runtime = path.resolve("native/pool/runtime.ts")
         const built = await build({
           configFile: false,
+          define: { "process.env.NODE_ENV": JSON.stringify("test") },
+          resolve: {
+            alias: {
+              "abort-controller": fileURLToPath(
+                import.meta
+                  .resolve("abort-controller/dist/abort-controller.mjs")
+              ),
+            },
+          },
           publicDir: false,
           logLevel: "error",
           plugins: [
             {
               name: "cinnamon-entry",
-              // Only Chai needs these DOM constructors. Keep them local to its module.
-              transform(code, key): string | undefined {
-                if (!key.endsWith("/node_modules/chai/index.js")) {
-                  return undefined
-                }
-                const shim = fileURLToPath(
-                  import.meta.resolve("event-target-shim")
-                )
-                return `import { Event, EventTarget } from ${JSON.stringify(shim)};\n${code}`
-              },
               resolveId(key): string | undefined {
                 return key === entry ? key : undefined
               },
               load(key): string | undefined {
                 return key === entry
-                  ? `import ${JSON.stringify(id)};export {execute} from ${JSON.stringify(runtime)}`
+                  ? `import {run} from ${JSON.stringify(runtime)};export const execute=(selected)=>run(selected,${JSON.stringify(path.posix.join("/", path.basename(id)))},()=>import(${JSON.stringify(id)}))`
                   : undefined
               },
             },

@@ -1,5 +1,5 @@
 import { pause, toggle, until } from "./shell.js"
-import { expect } from "../pool/runtime.js"
+import { expect } from "vite-plus/test"
 
 interface Rect {
   readonly x: number

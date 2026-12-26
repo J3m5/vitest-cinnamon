@@ -1,4 +1,4 @@
-import { expect, test } from "../pool/runtime.js"
+import { expect, test } from "vite-plus/test"
 import { pause, toggle, until } from "./shell.js"
 
 interface Binding {

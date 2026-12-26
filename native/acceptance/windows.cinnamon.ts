@@ -1,4 +1,4 @@
-import { expect, test } from "../pool/runtime.js"
+import { expect, test } from "vite-plus/test"
 import { enable, roundTrip } from "./probe.js"
 
 test("restores free and tiled GTK windows across reloads", async () => {

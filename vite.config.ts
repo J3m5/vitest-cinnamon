@@ -145,7 +145,11 @@ const config: ReturnType<typeof defineConfig> = defineConfig({
         },
       },
       {
-        files: ["native/pool.config.ts", "native/pool/bridge.ts"],
+        files: [
+          "native/pool.config.ts",
+          "native/pool/bridge.ts",
+          "native/pool/runtime.ts",
+        ],
         rules: {
           // Vitest and Vite supply mutable contexts and source map payloads.
           "typescript/prefer-readonly-parameter-types": "off",

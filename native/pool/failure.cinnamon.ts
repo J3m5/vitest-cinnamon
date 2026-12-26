@@ -1,4 +1,4 @@
-import { expect, test } from "./runtime.js"
+import { expect, test } from "vite-plus/test"
 
 declare const global: { display: { get_n_monitors: () => number } }
 test("intentional monitor failure", () => {

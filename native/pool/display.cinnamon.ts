@@ -1,4 +1,4 @@
-import { expect, test } from "./runtime.js"
+import { beforeEach, describe, expect, test } from "vite-plus/test"
 
 declare const global: { display: { get_n_monitors: () => number } }
 test("reads the live Muffin display", () => {
@@ -17,4 +17,15 @@ test("uses Vitest matchers on native values and promises", async () => {
     throw new Error("display")
   }).toThrow("display")
   await expect(Promise.resolve(count)).resolves.toBe(1)
+})
+
+describe("nested display", () => {
+  let monitors = 0
+  beforeEach(() => {
+    monitors = global.display.get_n_monitors()
+  })
+  test("reads the live Muffin display", () => {
+    expect.assertions(1)
+    expect(monitors).toBe(1)
+  })
 })

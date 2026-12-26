@@ -15,12 +15,13 @@ export const register = async (
   }
   const provider = nested(desktop(file))
   const invoke = async (
-    name: string | null,
+    id: string | null,
+    name: string,
     signal?: AbortSignal
   ): Promise<unknown> => {
     let result: unknown = false
     await provider.session(async (session) => {
-      const reply = await session.execute(bundle, name)
+      const reply = await session.execute(bundle, id)
       if (reply === null || typeof reply !== "object") {
         throw new Error("Invalid suite response")
       }
@@ -61,7 +62,7 @@ export const register = async (
     return result
   }
   // oxlint-disable-next-line unicorn/no-null -- JSON null requests collection.
-  const list = await invoke(null)
+  const list = await invoke(null, "collection")
   if (!Array.isArray(list)) {
     throw new TypeError("Expected test list")
   }
@@ -69,6 +70,8 @@ export const register = async (
     if (
       item === null ||
       typeof item !== "object" ||
+      !("id" in item) ||
+      typeof item.id !== "string" ||
       !("name" in item) ||
       typeof item.name !== "string" ||
       !("skipped" in item) ||
@@ -76,9 +79,9 @@ export const register = async (
     ) {
       throw new Error("Invalid test descriptor")
     }
-    const { name, skipped } = item
+    const { id, name, skipped } = item
     test.skipIf(skipped)(name, async ({ signal }) => {
-      if ((await invoke(name, signal)) !== true) {
+      if ((await invoke(id, name, signal)) !== true) {
         throw new Error("Incomplete native test")
       }
     })

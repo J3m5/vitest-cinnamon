@@ -39,7 +39,7 @@
   "devDependencies": {
     "@types/node": "26.6.12",
     "@vitest/coverage-v8": "5.1.2",
-    "@vitest/expect": "5.1.2",
+    "abort-controller": "3.0.0",
     "event-target-shim": "6.0.2",
     "knip": "6.58.0",
     "taze": "21.4.0",

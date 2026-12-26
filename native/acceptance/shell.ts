@@ -1,4 +1,4 @@
-import { expect } from "../pool/runtime.js"
+import { expect } from "vite-plus/test"
 
 declare const imports: {
   gi: {
