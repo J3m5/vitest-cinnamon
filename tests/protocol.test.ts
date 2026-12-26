@@ -1,6 +1,10 @@
-import { fixtures, members, settings } from "../native/install.js"
+import {
+  fixtures,
+  members,
+  settings,
+} from "../packages/cinnamon-nested/src/install.js"
 import { expect, test } from "vite-plus/test"
-import { parseStatus } from "../native/protocol.js"
+import { parseStatus } from "../packages/cinnamon-nested/src/protocol.js"
 
 test("refuses incomplete or malformed CJS status messages", () => {
   for (const frame of [
@@ -34,7 +38,7 @@ test("allows only explicit files and protects the guest entry point", async () =
   await expect(
     fixtures({ files: { "../path": "package.json" } })
   ).rejects.toThrow("Invalid fixture")
-  await expect(fixtures({ files: { source: "native" } })).rejects.toThrow(
+  await expect(fixtures({ files: { source: "packages" } })).rejects.toThrow(
     "regular file"
   )
   expect(

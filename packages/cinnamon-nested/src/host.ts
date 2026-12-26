@@ -1,4 +1,4 @@
-import type { CinnamonOptions } from "../src/session.js"
+import type { CinnamonOptions } from "./options.js"
 import { fixtures, install, settings } from "./install.js"
 import { parseStatus } from "./protocol.js"
 import type { Status } from "./protocol.js"
@@ -7,7 +7,10 @@ import { spawn } from "node:child_process"
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
+import { fileURLToPath } from "node:url"
 import { createInterface } from "node:readline"
+
+export type { CinnamonOptions, Monitor } from "./options.js"
 
 const root = "/tmp/session"
 const config = `<busconfig><apparmor mode="disabled"/><type>session</type>
@@ -52,7 +55,7 @@ const launch = (
       work,
       root,
       "--ro-bind",
-      path.resolve("dist/native/agent.js"),
+      fileURLToPath(new URL("agent.js", import.meta.url)),
       "/project/agent.js",
       ...Object.entries(options.files ?? {}).flatMap(
         ([name, file]: readonly [string, string]) => [

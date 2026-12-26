@@ -73,13 +73,12 @@ depends = ["build"]
 run = "pnpm run test"
 
 [tasks.typecheck]
+depends = ["build"]
 run = "pnpm run typecheck"
 
 [tasks.package]
-run = [
-  "pnpm pack --pack-destination dist",
-  "/usr/bin/python3 -B scripts/check-package.py",
-]
+depends = ["build"]
+run = "pnpm run package"
 
 [tasks."test:nested"]
 depends = ["package"]
@@ -94,34 +93,29 @@ run = "mise run package"
 [tasks."test:native"]
 description = "Exercise the experimental Node and CJS fixture on a private desktop"
 env.CINNAMON_NATIVE = "1"
-run = ["pnpm exec tsc -p native", "pnpm exec vp test run tests/native.test.ts"]
+depends = ["build"]
+run = ["pnpm exec vp test run tests/native.test.ts"]
 
 [tasks."test:pool"]
 description = "Run native tests and hook checks in one Cinnamon session per file"
 env.CINNAMON_ISOLATION = "file"
+depends = ["build"]
 run = [
-  "pnpm exec tsc -p native",
-  "pnpm exec vp test run --config native/pool.config.ts display.cinnamon lifecycle.cinnamon",
+  "pnpm exec vp test run --config tests/pool.config.ts display.cinnamon lifecycle.cinnamon",
 ]
 
 [tasks."test:pool:isolated"]
 description = "Run the display checks in a fresh Cinnamon session per test"
 env.CINNAMON_ISOLATION = "test"
-run = [
-  "pnpm exec tsc -p native",
-  "pnpm exec vp test run --config native/pool.config.ts display.cinnamon",
-]
+depends = ["build"]
+run = ["pnpm exec vp test run --config tests/pool.config.ts display.cinnamon"]
 
 [tasks."test:extensions"]
 description = "Check public ZIPs from WINDOW_MEMORY_ZIP and LOCKED_POWER_ZIP inside Cinnamon"
-run = [
-  "pnpm exec tsc -p native",
-  "pnpm exec vp test run --config native/pool.config.ts native/acceptance",
-]
+depends = ["build"]
+run = ["pnpm exec vp test run --config tests/pool.config.ts tests/acceptance"]
 
 [tasks."test:pool:failure"]
 description = "Intentional failure to check native assertion reporting (exit 1)"
-run = [
-  "pnpm exec tsc -p native",
-  "pnpm exec vp test run --config native/pool.config.ts failure.cinnamon",
-]
+depends = ["build"]
+run = ["pnpm exec vp test run --config tests/pool.config.ts failure.cinnamon"]

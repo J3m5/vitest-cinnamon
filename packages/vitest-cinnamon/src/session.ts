@@ -2,21 +2,9 @@ import { execFile } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import { promisify } from "node:util"
 
-export interface Monitor {
-  readonly width: number
-  readonly height: number
-  readonly scale: number
-}
+import type { CinnamonOptions } from "#nested"
 
-export interface CinnamonOptions {
-  readonly files?: Readonly<Record<string, string>>
-  readonly archive?: {
-    readonly path: string
-    readonly uuid: string
-    readonly assets: readonly string[]
-  }
-  readonly monitors?: readonly Monitor[]
-}
+export type { CinnamonOptions, Monitor } from "#nested"
 
 // oxlint-disable-next-line typescript/strict-void-return -- Node exposes a custom promisifier.
 const execute = promisify(execFile)

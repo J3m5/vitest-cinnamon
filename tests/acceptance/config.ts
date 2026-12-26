@@ -1,6 +1,6 @@
 import { env } from "node:process"
 import path from "node:path"
-import type { CinnamonOptions } from "../../src/session.js"
+import type { CinnamonOptions } from "vitest-cinnamon"
 
 export const desktop = (file: string): CinnamonOptions => {
   const name = path.basename(file)

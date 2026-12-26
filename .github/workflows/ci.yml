@@ -40,10 +40,8 @@ jobs:
       - name: Check, test and build
         id: check
         run: pnpm run check
-      - name: Verify the distributable package
-        run: |
-          pnpm pack --pack-destination dist
-          /usr/bin/python3 -B scripts/check-package.py
+      - name: Verify both distribution archives
+        run: pnpm run package
       - name: Record the locally verified revision
         if: vars.CINNAMON_LOCAL == '1' && success()
         run: echo "$CINNAMON_REV" > "$CINNAMON_RESULT"
@@ -51,13 +49,14 @@ jobs:
       - name: Validate release version and prepare assets
         if: github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted
         run: /usr/bin/python3 scripts/check-package.py "$GITHUB_REF_NAME"
-      - name: Save verified tarball
+      - name: Save verified archives
         if: github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: distribution
           path: |
             dist/vitest-cinnamon-*.tgz
+            dist/vite-plugin-cinnamon-*.tgz
             dist/SHA256SUMS
           if-no-files-found: error
           retention-days: 7
@@ -82,14 +81,15 @@ jobs:
         run: |
           set -euo pipefail
           asset="vitest-cinnamon-${GITHUB_REF_NAME#v}.tgz"
+          plugin="vite-plugin-cinnamon-${GITHUB_REF_NAME#v}.tgz"
           sha256sum --check --strict SHA256SUMS
-          test "$(sha256sum "$asset")" = "$(cat SHA256SUMS)"
+          test "$(sha256sum "$plugin" "$asset")" = "$(cat SHA256SUMS)"
           if [[ "$CINNAMON_LOCAL" == 1 ]]; then
             echo "Verified release files offline. Skipping GitHub draft."
             exit 0
           fi
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/${GITHUB_REF_NAME/\//%2F}" --jq .sha)" = "$GITHUB_SHA"
-          gh release create "$GITHUB_REF_NAME" "$asset" SHA256SUMS \
+          gh release create "$GITHUB_REF_NAME" "$asset" "$plugin" SHA256SUMS \
             --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes \
             --title "$GITHUB_REF_NAME" \
-            --notes "Download $asset and SHA256SUMS. Verify with sha256sum -c SHA256SUMS, then follow the installation instructions in the README."
+            --notes "Download $asset, $plugin and SHA256SUMS. Verify with sha256sum -c SHA256SUMS, then follow the installation instructions in the README."

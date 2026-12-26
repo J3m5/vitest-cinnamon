@@ -1,7 +1,7 @@
 import { env } from "node:process"
 import { test as base, expect } from "vite-plus/test"
-import { cinnamonFixture, withCinnamon } from "../native/host.js"
-import type { Cinnamon } from "../native/host.js"
+import { cinnamonFixture, withCinnamon } from "vitest-cinnamon/nested"
+import type { Cinnamon } from "vitest-cinnamon/nested"
 
 const test = base.extend<{ readonly cinnamon: Cinnamon }>({
   cinnamon: cinnamonFixture,

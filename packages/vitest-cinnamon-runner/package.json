@@ -1,0 +1,22 @@
+{
+  "name": "vitest-cinnamon-runner",
+  "version": "0.3.0",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "types": "./dist/runtime.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/runtime.d.ts",
+      "import": "./dist/runtime.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node buildPlatform.mjs"
+  },
+  "devDependencies": {
+    "abort-controller": "catalog:",
+    "event-target-shim": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

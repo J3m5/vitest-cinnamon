@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test"
-import { runCinnamon } from "../src/session.js"
+import { runCinnamon } from "vitest-cinnamon"
 
 test("rejects a fixture that shadows the driver before opening a desktop", async () => {
   await expect(

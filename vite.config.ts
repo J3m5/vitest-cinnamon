@@ -125,7 +125,12 @@ const config: ReturnType<typeof defineConfig> = defineConfig({
     overrides: [
       // Native lifecycle code and ordered desktop scenarios are procedural.
       {
-        files: ["native/**/*.ts"],
+        files: [
+          "packages/*/src/**/*.ts",
+          "packages/vitest-cinnamon/stage.mts",
+          "tests/acceptance/**/*.ts",
+          "tests/pool/**/*.ts",
+        ],
         rules: {
           "eslint/max-statements": ["error", 20],
           "oxc/no-optional-chaining": "off",
@@ -134,7 +139,7 @@ const config: ReturnType<typeof defineConfig> = defineConfig({
         },
       },
       {
-        files: ["native/acceptance/locked.cinnamon.ts"],
+        files: ["tests/acceptance/locked.cinnamon.ts"],
         rules: {
           // Cinnamon exposes the keybinding checks with leading underscores.
           "eslint/no-underscore-dangle": [
@@ -146,9 +151,10 @@ const config: ReturnType<typeof defineConfig> = defineConfig({
       },
       {
         files: [
-          "native/pool.config.ts",
-          "native/pool/bridge.ts",
-          "native/pool/runtime.ts",
+          "packages/vite-plugin-cinnamon/src/index.ts",
+          "packages/vitest-cinnamon/src/config.ts",
+          "packages/vitest-cinnamon/src/bridge.ts",
+          "packages/vitest-cinnamon-runner/src/runtime.ts",
         ],
         rules: {
           // Vitest and Vite supply mutable contexts and source map payloads.
@@ -156,7 +162,7 @@ const config: ReturnType<typeof defineConfig> = defineConfig({
         },
       },
       {
-        files: ["src/session.ts", "tests/**/*.ts", "examples/*.mts"],
+        files: ["tests/**/*.ts", "examples/*.mts"],
         rules: {
           "oxc/no-async-await": "off",
           "import/no-relative-parent-imports": "off",
@@ -188,7 +194,7 @@ const config: ReturnType<typeof defineConfig> = defineConfig({
   },
   test: {
     include: ["tests/**/*.test.ts"],
-    coverage: { provider: "v8", include: ["src/*.ts"] },
+    coverage: { provider: "v8", include: ["packages/*/src/*.ts"] },
   },
   fmt: {
     ignorePatterns: [

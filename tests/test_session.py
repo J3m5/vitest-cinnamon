@@ -4,7 +4,10 @@ import tempfile
 import unittest
 from zipfile import ZipFile
 
-from src.session import validate, unpack
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "packages/vitest-cinnamon/src"))
+from session import validate, unpack
 
 
 class Driver(unittest.TestCase):

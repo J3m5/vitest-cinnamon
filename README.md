@@ -1,33 +1,41 @@
 # vitest-cinnamon
 
-Run a trusted Python scenario in a fresh Cinnamon Wayland session and check its
-JSON result in Vitest. Each call starts Xvfb, a private D-Bus daemon and nested
-Cinnamon under Bubblewrap. The driver uses software rendering and checks the
-session, HOME and Wayland socket before running the scenario. It does not need
-a running desktop. It is an ESM test helper, not a Vitest Browser provider.
+Build Cinnamon extensions and run trusted integration tests inside a private
+Cinnamon Wayland desktop. This [pnpm workspace](docs/workspace.md) produces
+two archives. Version 0.3.0 is a development build.
+
+- [vite-plugin-cinnamon](packages/vite-plugin-cinnamon/README.md) builds
+  JavaScript bundles for Cinnamon with Vite+.
+- [vitest-cinnamon](packages/vitest-cinnamon/README.md) provides the
+  [native Vitest pool](docs/native-vitest.md), nested session provider and
+  the existing Python scenario API.
+
+Each nested session uses Xvfb, a private D-Bus daemon and Bubblewrap. The
+driver uses software rendering and checks the session before running code.
 
 ## Install
 
-Download the versioned tarball and SHA256SUMS from the same GitHub release.
-For a local build, use the files in `dist/`. From the directory containing both
-files, verify them before adding the tarball to your project.
+Build locally with `mise run install` and `mise run package`. From `dist/`,
+verify both archives and install the package you need. Use Vite+ 1.12.0 for
+the native pool and compiler.
 
 ```sh
 sha256sum --check SHA256SUMS
-pnpm add -D ./vitest-cinnamon-0.2.0.tgz
+pnpm add -D ./vitest-cinnamon-0.3.0.tgz vite-plus@1.12.0
+pnpm add -D ./vite-plugin-cinnamon-0.3.0.tgz
 ```
 
 Keep the tarball in the consuming repository while using a file dependency.
 Once a release is public, its direct GitHub Releases download URL also works
 as a pnpm dependency. No npm registry publication is needed.
 
-The package ships compiled JavaScript, declarations, the TypeScript source and
-the Python driver. It has no runtime npm dependencies. Tested with Node 26 on
+The test archive ships JavaScript, declarations and the Python driver.
+The root export works without Vite+. Tested with Node 26 on
 Linux Mint 27, Cinnamon 6.8 and Muffin 6.8. The host needs Xvfb, xauth, XWayland,
 Bubblewrap with user namespaces, Mesa, dbus-run-session and system Python 3
 with PyGObject. GTK clients also need GTK 3.
 
-## Minimal scenario
+## Python scenario
 
 ```ts
 import { expect, test } from "vitest"
@@ -100,7 +108,7 @@ mise run release:prepare
 The portable tests run without a desktop. The nested smoke test on Mint is
 separate. Arbitre checks the workflow offline on the working tree or with
 `mise run ci:local --ref HEAD` on a detached worktree. A matching stable
-`vX.Y.Z` tag on GitHub prepares a draft containing the verified archive and
+`vX.Y.Z` tag on GitHub prepares a draft containing both verified archives and
 SHA256SUMS. Check the draft before publishing. The manifest is private to
 prevent accidental npm publication.
 

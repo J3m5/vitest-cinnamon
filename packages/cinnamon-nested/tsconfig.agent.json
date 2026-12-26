@@ -1,8 +1,8 @@
 {
-  "extends": "../tsconfig.json",
+  "extends": "../../tsconfig.json",
   "compilerOptions": {
-    "outDir": "../dist/native",
-    "rootDir": ".",
+    "outDir": "dist",
+    "rootDir": "src",
     "noEmit": false,
     "declaration": false,
     "isolatedDeclarations": false,
@@ -12,5 +12,5 @@
     "inlineSources": false,
     "types": []
   },
-  "include": ["agent.ts"]
+  "include": ["src/agent.ts"]
 }

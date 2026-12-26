@@ -1,0 +1,49 @@
+{
+  "name": "vitest-cinnamon",
+  "version": "0.3.0",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "types": "./dist/session.d.ts",
+  "imports": {
+    "#nested": "./dist/nested/host.js",
+    "#compiler": "./dist/compiler/index.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/session.d.ts",
+      "import": "./dist/session.js"
+    },
+    "./nested": {
+      "types": "./dist/nested/host.d.ts",
+      "import": "./dist/nested/host.js"
+    },
+    "./config": {
+      "types": "./dist/config.d.ts",
+      "import": "./dist/config.js"
+    }
+  },
+  "scripts": {
+    "build": "node stage.mts && tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "cinnamon-nested": "workspace:*",
+    "vite-plugin-cinnamon": "workspace:*",
+    "vite-plus": "catalog:",
+    "vitest-cinnamon-runner": "workspace:*"
+  },
+  "peerDependencies": {
+    "vite-plus": "1.12.0"
+  },
+  "peerDependenciesMeta": {
+    "vite-plus": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=20.19.0"
+  }
+}

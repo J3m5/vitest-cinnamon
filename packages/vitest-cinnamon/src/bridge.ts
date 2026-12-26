@@ -1,11 +1,11 @@
-import { desktop } from "../acceptance/config.js"
+/// <reference lib="es2024.promise" />
 import { SourceMap } from "node:module"
 import type { SourceMapPayload } from "node:module"
 import { env } from "node:process"
 import { beforeAll, test } from "vite-plus/test"
 import type { WorkerGlobalState } from "vite-plus/test"
-import { nested } from "../host.js"
-import type { CinnamonProvider } from "../host.js"
+import { nested } from "#nested"
+import type { CinnamonOptions, CinnamonProvider } from "#nested"
 
 // oxlint-disable-next-line no-underscore-dangle -- Vitest worker teardown also runs for fully filtered files.
 declare const __vitest_worker__: WorkerGlobalState
@@ -186,16 +186,17 @@ const shared = async (
 export const register = async (
   bundle: string,
   map: SourceMapPayload,
-  file: string
+  file: string,
+  desktop: CinnamonOptions,
+  isolation: string
 ): Promise<void> => {
   if (env["CINNAMON_POOL"] !== "nested") {
     throw new Error("Cinnamon pool required")
   }
-  const isolation = env["CINNAMON_ISOLATION"] ?? "file"
   if (isolation !== "file" && isolation !== "test") {
     throw new Error("Expected CINNAMON_ISOLATION=file or test")
   }
-  const provider = nested(desktop(file))
+  const provider = nested(desktop)
   const decode = decoder(file, map)
   const run = isolation === "test" ? isolated : shared
   await run(provider, bundle, decode)

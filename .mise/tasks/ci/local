@@ -20,7 +20,7 @@ revision=working-tree
 if [[ -n ${usage_ref:-} ]]; then
   revision=$(git rev-parse --verify --end-of-options "${usage_ref}^{commit}")
   git -c core.hooksPath=/dev/null worktree add --quiet --detach "$work" "$revision"
-  for file in pnpm-lock.yaml package.json pnpm-workspace.yaml mise.lock; do
+  for file in pnpm-lock.yaml package.json packages/*/package.json pnpm-workspace.yaml mise.lock; do
     cmp "$file" "$work/$file" || exit 1
   done
   args=(-C "$work" --in-place)

@@ -4,8 +4,8 @@
 
 Use A for external end-to-end tests and build toward B for native integration
 tests. Keep both modes. Version 0.2.0 remains the compatibility reference.
-The current experiment is excluded from the published package.
-See the [workspace proposal](workspace-proposal.md) for the distribution plan.
+The 0.3.0 workspace includes both modes in the test archive.
+See the [workspace layout](workspace.md) for build and distribution details.
 
 | Mode | Test body and assertions | Session control |
 | --- | --- | --- |
@@ -28,7 +28,7 @@ See the [workspace proposal](workspace-proposal.md) for the distribution plan.
   against live objects such as `global.display`. It returns test events,
   failures and source locations to Vitest. Native objects stay in Cinnamon.
 
-## Run the prototype
+## Run the native integration
 
 Use the repository root on Linux Mint. Install the dependencies described in
 the [README](../README.md) and make sure CJS, GTK 3 and `/usr/bin/unzip` are
@@ -58,7 +58,7 @@ mise run test:extensions
 ```
 
 For watch mode, compile the agent with `mise run test:pool` first, then run
-`mise exec -- pnpm exec vp test --watch --config native/pool.config.ts display.cinnamon`.
+`mise exec -- pnpm exec vp test --watch --config tests/pool.config.ts display.cinnamon`.
 Always select a suite. Running the experimental config without filters includes
 the deliberate failure and the tests requiring external archives.
 
@@ -127,20 +127,16 @@ The worker state and `vite-plus/test/internal/browser` exports are private
 contracts. The plugin checks the exact Vitest version before bundling.
 When upgrading, review the upstream tester and rerun both success and
 failure checks, the archive scenarios and watch mode. The deliberate
-failure should resolve to `native/pool/failure.cinnamon.ts:5:43`.
+failure should resolve to `tests/pool/failure.cinnamon.ts:5:43`.
 
 When probing a bundle with standalone `cjs`, keep a GLib main loop running
 until the promise settles and queued callbacks drain. A standalone probe
 without the loop crashed on exit after reporting an assertion failure.
 The nested Cinnamon shell already runs this loop.
 
-## Remaining work before distribution
+## Limitations
 
-Mocks, snapshots, guest coverage and arbitrary npm imports have not been
-qualified. GI declarations cover the APIs used in these experiments.
-
-The release fixtures are specific to these two versions. Keep the existing
-Python scenarios in the extension workspace as the independent reference.
-Before switching consumers, expose a versioned provider API, test packed
-entry points in a clean project and verify failure locations across imported
-helpers. Preserve `runCinnamon` until a documented migration is available.
+Mocks, snapshots, guest coverage, arbitrary npm imports and failure mapping
+across imported helpers remain unqualified. GI declarations cover the APIs
+used by these tests. The release fixtures target the specified extension
+versions. Keep the Python scenarios as an independent reference.

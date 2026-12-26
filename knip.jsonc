@@ -1,9 +1,17 @@
 {
-  "entry": [
-    "tests/*.test.ts",
-    "native/agent.ts",
-    "native/pool/*.ts",
-    "native/acceptance/*.cinnamon.ts",
-  ],
-  "ignoreBinaries": ["bwrap"],
+  "workspaces": {
+    ".": {
+      "entry": [
+        "tests/*.test.ts",
+        "tests/fixtures/bundle/*.ts",
+        "tests/**/*.cinnamon.ts",
+        "examples/*.mts",
+      ],
+    },
+    "packages/cinnamon-nested": {
+      "entry": ["src/agent.ts"],
+      "ignoreBinaries": ["bwrap"],
+    },
+    "packages/vitest-cinnamon": { "entry": ["src/bridge.ts"] },
+  },
 }

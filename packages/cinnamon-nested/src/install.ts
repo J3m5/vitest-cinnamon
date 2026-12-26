@@ -2,7 +2,7 @@ import { promisify } from "node:util"
 import { execFile } from "node:child_process"
 import { mkdir, realpath, stat, writeFile } from "node:fs/promises"
 import path from "node:path"
-import type { CinnamonOptions } from "../src/session.js"
+import type { CinnamonOptions } from "./options.js"
 
 type Archive = NonNullable<CinnamonOptions["archive"]>
 const valid = (part: string): boolean => /^[\w@+-][\w@.+-]*$/u.test(part)

@@ -1,13 +1,14 @@
 {
-  "extends": "./tsconfig.json",
+  "extends": "../../tsconfig.json",
   "compilerOptions": {
     "rootDir": "src",
+    "outDir": "dist",
     "noEmit": false,
     "incremental": false,
-    "declarationMap": false,
     "sourceMap": false,
+    "declarationMap": false,
     "inlineSources": false,
     "removeComments": true
   },
-  "include": ["src/session.ts"]
+  "include": ["src/**/*.ts"]
 }

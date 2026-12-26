@@ -1,0 +1,17 @@
+{
+  "name": "cinnamon-nested",
+  "version": "0.3.0",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "types": "./dist/host.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/host.d.ts",
+      "import": "./dist/host.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.agent.json"
+  }
+}
