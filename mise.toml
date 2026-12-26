@@ -101,7 +101,7 @@ description = "Run native tests and hook checks in one Cinnamon session per file
 env.CINNAMON_ISOLATION = "file"
 depends = ["build"]
 run = [
-  "pnpm exec vp test run --config tests/pool.config.ts display.cinnamon lifecycle.cinnamon",
+  "pnpm exec vp test run --config tests/pool.config.ts display.cinnamon lifecycle.cinnamon gi.cinnamon",
 ]
 
 [tasks."test:pool:isolated"]

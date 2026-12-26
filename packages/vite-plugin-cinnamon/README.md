@@ -17,3 +17,17 @@ map. Keep the loader, metadata, translations and ZIP assembly in the extension
 project. Use `target: "script"` for a standalone script. The `bundle` function
 returns the code, map and watched module paths in memory. Node built-ins
 are rejected. Cinnamon GI objects are available through the shell globals.
+
+## GI imports
+
+Use default imports for namespaces available in the Cinnamon process.
+
+```ts
+import GLib from "gi://GLib?version=2.0"
+import Meta from "gi://Meta"
+```
+
+The plugin resolves these specifiers to the host's GI registry. A numeric
+version is optional. A failed version request restores the previous registry
+setting. TypeScript projects supply their own declarations matching the
+specifier, including any version query. The compiler does not install typelibs.

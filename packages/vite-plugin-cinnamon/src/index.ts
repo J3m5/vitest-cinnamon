@@ -10,16 +10,57 @@ export interface CinnamonBuild {
   readonly target?: "extension" | "script"
 }
 
+const giPrefix = "\0cinnamon-gi:"
+const giModule = (id: string): string => {
+  const match =
+    /^gi:\/\/(?<namespace>[A-Z][A-Za-z0-9_]*)(?:\?version=(?<version>\d+(?:\.\d+)*))?$/u.exec(
+      id
+    )
+  if (match?.groups?.["namespace"] === undefined) {
+    throw new Error(`Invalid Cinnamon GI import: ${id}`)
+  }
+  const key = JSON.stringify(match.groups["namespace"])
+  if (match.groups["version"] === undefined) {
+    return `export default imports.gi[${key}]`
+  }
+  // CJS scripts use the shell's GI registry. Restore the version on a failed lookup.
+  return `const gi = imports.gi
+const key = ${key}
+const requested = ${JSON.stringify(match.groups["version"])}
+const previous = gi.versions[key]
+let namespace
+try {
+  gi.versions[key] = requested
+  namespace = gi[key]
+  if (namespace.__version__ !== requested) {
+    throw new Error("Cannot import " + key + " " + requested + ", already loaded " + namespace.__version__)
+  }
+} catch (error) {
+  if (previous === undefined) delete gi.versions[key]
+  else gi.versions[key] = previous
+  throw error
+}
+export default namespace`
+}
+
 export const cinnamon = (options: CinnamonBuild): Plugin => ({
   name: "vite-plugin-cinnamon",
   apply: "build",
   enforce: "pre",
-  resolveId(id): null {
+  resolveId(id): string | null {
+    if (id.startsWith("gi:")) {
+      return giPrefix + id
+    }
     if (isBuiltin(id)) {
       throw new Error(`Node module unavailable in Cinnamon: ${id}`)
     }
     // oxlint-disable-next-line unicorn/no-null -- Defer resolution to Vite.
     return null
+  },
+  load(id): string | undefined {
+    return id.startsWith(giPrefix)
+      ? giModule(id.slice(giPrefix.length))
+      : undefined
   },
   config(): UserConfig {
     const extension = options.target !== "script"

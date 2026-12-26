@@ -38,9 +38,10 @@ the host and the test runtime has access to the private shell's objects.
 | Command | Expected result |
 | --- | --- |
 | `mise run test:native` | External fixture, failure propagation and cancellation |
-| `mise run test:pool` | Five passes and one skip across two files |
+| `mise run test:pool` | Six passes and one skip across three files |
 | `mise run test:pool:isolated` | Display suite only, three passes and one skip |
-| `mise run test:pool:failure` | One expected failure, one pass, exit 1 |
+| `mise run test:pool:failure` | Two expected failures, one pass, exit 1 |
+| `mise run test:pool:diagnostics` | Verify both expected errors and the helper stack, exit 0 |
 | `mise run test:extensions` | Three native integration tests using the two ZIPs below |
 | `mise run quality:project` | Non-graphical checks including protocol and archive validation |
 
@@ -94,6 +95,19 @@ the deliberate failure and the tests requiring external archives.
   125% and 100%. Locked Power uses a private logind substitute. Only the
   request and keyboard behavior are tested. The host never suspends.
 
+## GI imports and source locations
+
+The [compiler](../packages/vite-plugin-cinnamon/README.md) resolves default
+`gi://` imports against the shell registry. The GI test imports GLib 2.0 and
+checks the live Muffin compositor via Meta. Its ambient declarations are test
+fixtures. Consumers should provide declarations for the namespaces they use.
+
+The native pool resolves source map paths relative to the generated map.
+The bridge keeps matching project modules in stack order. A helper bundled
+outside the host module graph gets an excerpt from the embedded source map.
+The diagnostic task checks the direct assertion, the helper assertion and
+its caller. Update the expected coordinates if those fixtures move.
+
 ## Reusing Vitest inside CJS
 
 The host and guest use Vitest 5.1.2 through Vite+ 1.12.0. Import `test`,
@@ -124,10 +138,13 @@ unchanged test can embed an outdated guest bundle when its runtime changes.
 The plugin still registers imported files for watch mode.
 
 The worker state and `vite-plus/test/internal/browser` exports are private
-contracts. The plugin checks the exact Vitest version before bundling.
+contracts. The config checks the exact Vitest version before bundling.
+File mode also requires cancellation and cleanup listeners on the host worker.
+The compatibility test simulates an unsupported version. It only proves the
+guard rejects that version.
 When upgrading, review the upstream tester and rerun both success and
-failure checks, the archive scenarios and watch mode. The deliberate
-failure should resolve to `tests/pool/failure.cinnamon.ts:5:43`.
+failure checks, the archive scenarios and watch mode. Run `mise run test:pool:diagnostics`
+to check the intentional failures after changes to the Eval wrapper.
 
 When probing a bundle with standalone `cjs`, keep a GLib main loop running
 until the promise settles and queued callbacks drain. A standalone probe
@@ -136,7 +153,6 @@ The nested Cinnamon shell already runs this loop.
 
 ## Limitations
 
-Mocks, snapshots, guest coverage, arbitrary npm imports and failure mapping
-across imported helpers remain unqualified. GI declarations cover the APIs
-used by these tests. The release fixtures target the specified extension
-versions. Keep the Python scenarios as an independent reference.
+Mocks, snapshots, guest coverage and arbitrary npm imports remain unqualified. GI declarations cover
+the APIs used by these tests. The release fixtures target the specified extension versions. Keep the
+Python scenarios as an independent reference.

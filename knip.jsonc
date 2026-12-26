@@ -1,6 +1,8 @@
 {
   "workspaces": {
     ".": {
+      // The compiler resolves gi:// imports through Cinnamon.
+      "ignoreDependencies": ["gi"],
       "entry": [
         "tests/*.test.ts",
         "tests/fixtures/bundle/*.ts",

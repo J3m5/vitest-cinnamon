@@ -3,6 +3,7 @@ import type { CinnamonOptions } from "#nested"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { defineConfig } from "vite-plus"
+import type { UserConfig } from "vite-plus"
 import { ForksPoolWorker, version } from "vite-plus/test/node"
 import type { PoolRunnerInitializer } from "vite-plus/test/node"
 
@@ -28,8 +29,13 @@ const bridge = fileURLToPath(new URL("bridge.js", import.meta.url))
 
 export const cinnamon = (
   options: CinnamonConfig = {}
-): ReturnType<typeof defineConfig> =>
-  defineConfig({
+): ReturnType<typeof defineConfig> => {
+  if (version !== "5.1.2") {
+    throw new Error(
+      `The Cinnamon worker requires Vitest 5.1.2, received ${version}. Check the Vite+ peer version.`
+    )
+  }
+  return defineConfig({
     plugins: [
       {
         name: "cinnamon-suite",
@@ -38,21 +44,24 @@ export const cinnamon = (
           if (!id.endsWith(".cinnamon.ts")) {
             return undefined
           }
-          if (version !== "5.1.2") {
-            throw new Error(
-              `Recheck the CJS worker adapter for Vitest ${version}`
-            )
-          }
           const entry = path.resolve(".cinnamon-entry.ts")
           const result = await bundle(
             { entry, globalName: "CinnamonSuite", target: "script" },
             [
               {
                 name: "cinnamon-entry",
-                config: (): {
-                  define: Record<string, string>
-                  resolve: { dedupe: string[] }
-                } => ({
+                config: (): UserConfig => ({
+                  // Only the in-memory test bundle needs absolute source locations.
+                  build: {
+                    rolldownOptions: {
+                      output: {
+                        sourcemapPathTransform: (
+                          source: string,
+                          map: string
+                        ): string => path.resolve(path.dirname(map), source),
+                      },
+                    },
+                  },
                   define: { "process.env.NODE_ENV": JSON.stringify("test") },
                   resolve: { dedupe: ["vite-plus"] },
                 }),
@@ -72,12 +81,18 @@ export const cinnamon = (
               this.addWatchFile(file)
             }
           }
+          const sources = result.modules.filter(
+            (file) =>
+              file !== entry &&
+              !file.includes("/node_modules/") &&
+              path.dirname(file) !== path.dirname(runtime)
+          )
           const desktop =
             typeof options.desktop === "function"
               ? options.desktop(id)
               : (options.desktop ?? {})
           return {
-            code: `import {register} from ${JSON.stringify(bridge)};await register(${JSON.stringify(result.code)},${result.map},${JSON.stringify(id)},${JSON.stringify(desktop)},${JSON.stringify(options.isolation ?? "file")});`,
+            code: `import {register} from ${JSON.stringify(bridge)};await register(${JSON.stringify(result.code)},${result.map},${JSON.stringify(sources)},${JSON.stringify(desktop)},${JSON.stringify(options.isolation ?? "file")});`,
           }
         },
       },
@@ -92,3 +107,4 @@ export const cinnamon = (
       hookTimeout: 60_000,
     },
   })
+}

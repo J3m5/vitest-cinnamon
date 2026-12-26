@@ -11,7 +11,7 @@ import type { CinnamonOptions, CinnamonProvider } from "#nested"
 declare const __vitest_worker__: WorkerGlobalState
 type Decode = (reply: unknown, name: string) => unknown
 const decoder =
-  (file: string, map: SourceMapPayload): Decode =>
+  (sources: readonly string[], map: SourceMapPayload): Decode =>
   (reply, name) => {
     if (reply === null || typeof reply !== "object") {
       throw new Error("Invalid suite response")
@@ -19,6 +19,7 @@ const decoder =
     if ("error" in reply) {
       const error = new Error(String(reply.error).replace(/^Error: /u, ""))
       if ("stack" in reply) {
+        const sourceMap = new SourceMap(map)
         const frames = String(reply.stack)
           .split("\n")
           .flatMap((frame) => {
@@ -26,20 +27,31 @@ const decoder =
             if (match === null) {
               return []
             }
-            const origin = new SourceMap(map).findOrigin(
+            const origin = sourceMap.findOrigin(
+              // The agent adds four lines before the IIFE in Cinnamon Eval.
               Number(match[1]) - 4,
               Number(match[2])
             )
-            return "fileName" in origin &&
-              origin.fileName.endsWith(file.split("/").at(-1) ?? file)
-              ? [
-                  `    at ${name} (${file}:${origin.lineNumber}:${origin.columnNumber})`,
-                ]
+            return "fileName" in origin && sources.includes(origin.fileName)
+              ? [origin]
               : []
           })
+        // Vitest only previews modules in its host graph. Helpers are bundled separately.
+        const [first] = frames
+        if (first !== undefined && !first.fileName.endsWith(".cinnamon.ts")) {
+          const content =
+            map.sourcesContent[map.sources.indexOf(first.fileName)]
+          const line = content?.split("\n")[first.lineNumber - 1]
+          if (line !== undefined) {
+            Object.assign(error, { codeFrame: `${first.lineNumber} | ${line}` })
+          }
+        }
         error.stack = [
           error.message,
-          ...frames.slice(0, 1),
+          ...frames.map(
+            (origin) =>
+              `    at ${name} (${origin.fileName}:${origin.lineNumber}:${origin.columnNumber})`
+          ),
           ...(frames.length === 0 ? [String(reply.stack)] : []),
         ].join("\n")
       }
@@ -186,7 +198,7 @@ const shared = async (
 export const register = async (
   bundle: string,
   map: SourceMapPayload,
-  file: string,
+  sources: readonly string[],
   desktop: CinnamonOptions,
   isolation: string
 ): Promise<void> => {
@@ -196,8 +208,17 @@ export const register = async (
   if (isolation !== "file" && isolation !== "test") {
     throw new Error("Expected CINNAMON_ISOLATION=file or test")
   }
+  if (
+    isolation === "file" &&
+    // oxlint-disable-next-line unicorn/no-typeof-undefined -- A missing injected global would throw on direct access.
+    (typeof __vitest_worker__ === "undefined" ||
+      typeof __vitest_worker__.onCancel !== "function" ||
+      typeof __vitest_worker__.onCleanup !== "function")
+  ) {
+    throw new Error("Missing Vitest worker cancellation or cleanup support")
+  }
   const provider = nested(desktop)
-  const decode = decoder(file, map)
+  const decode = decoder(sources, map)
   const run = isolation === "test" ? isolated : shared
   await run(provider, bundle, decode)
 }

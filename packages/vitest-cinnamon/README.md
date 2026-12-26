@@ -18,3 +18,9 @@ Each `*.cinnamon.ts` file runs inside a private nested desktop. Import
 desktop per test. Only run trusted suites. The native integration depends on
 private Vitest 5.1.2 APIs. See the [project](https://github.com/J3m5/vitest-cinnamon)
 for Linux dependencies and limitations.
+
+Native suites can use a default import such as
+`import GLib from "gi://GLib?version=2.0"` with matching project declarations.
+Mapped errors include the local helper and calling suite. The config checks
+the Vitest version before starting a desktop. The nested provider and
+`runCinnamon` remain independent of this check.

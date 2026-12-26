@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+#MISE description="Check the original TypeScript locations of direct and imported failures"
+#MISE depends=["build"]
+set -euo pipefail
+
+log=$(mktemp)
+trap 'rm -f -- "$log"' EXIT
+status=0
+NO_COLOR=1 pnpm exec vp test run --config tests/pool.config.ts failure.cinnamon >"$log" 2>&1 || status=$?
+cat "$log"
+[[ $status == 1 ]]
+grep -Fq '2 failed | 1 passed' "$log"
+grep -Fq 'tests/pool/failure.cinnamon.ts:6:43' "$log"
+grep -Fq 'tests/pool/helpers/monitor.ts:4:17' "$log"
+grep -Fq 'expect(count).toBe(-2)' "$log"
+grep -Fq 'tests/pool/failure.cinnamon.ts:14:15' "$log"
+if grep -Eq 'Unhandled Errors|Teardown Error' "$log"; then
+  exit 1
+fi
+echo 'Both expected failures and the passing sibling were reported correctly.'

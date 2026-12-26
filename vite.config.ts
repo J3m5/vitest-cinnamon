@@ -123,6 +123,11 @@ const config: ReturnType<typeof defineConfig> = defineConfig({
     },
     options: { typeAware: true, typeCheck: true },
     overrides: [
+      {
+        // Ambient GI declarations must remain in script scope.
+        files: ["tests/pool/gi.d.ts"],
+        rules: { "import/unambiguous": "off" },
+      },
       // Native lifecycle code and ordered desktop scenarios are procedural.
       {
         files: [
