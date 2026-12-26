@@ -4,7 +4,7 @@
 
 Use A for external end-to-end tests and build toward B for native integration
 tests. Keep both modes. Version 0.2.0 remains the compatibility reference.
-The 0.3.0-rc.2 workspace includes both modes in the test archive.
+The 0.3.0 workspace includes both modes in the test archive.
 See the [workspace layout](workspace.md) for build and distribution details.
 
 | Mode | Test body and assertions | Session control |

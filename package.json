@@ -1,6 +1,6 @@
 {
   "name": "vitest-cinnamon-workspace",
-  "version": "0.3.0-rc.2",
+  "version": "0.3.0",
   "private": true,
   "description": "Run trusted test scenarios in a private nested Cinnamon Wayland session",
   "license": "GPL-3.0-or-later",
